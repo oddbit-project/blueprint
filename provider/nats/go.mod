@@ -1,6 +1,6 @@
 module github.com/oddbit-project/blueprint/provider/nats
 
-go 1.26.5
+go 1.27.4
 
 require (
 	github.com/nats-io/nats.go v1.46.0

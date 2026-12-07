@@ -1,6 +1,6 @@
 module github.com/oddbit-project/blueprint/provider/hmacprovider
 
-go 1.26.5
+go 1.27.4
 
 require (
 	github.com/google/uuid v1.6.0
