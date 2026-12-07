@@ -17,6 +17,20 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+## [v0.17.1] - 2026-12-07
+
+### Module versions
+
+Core only: no provider is released.
+
+### Security
+
+- **github.com/klauspost/compress**: upgraded from v1.18.6 to v1.18.7, fixing CVE-2026-63209 (denial of
+  service via integer overflow; rated HIGH). It is an indirect dependency.
+- **golang.org/x/net**: upgraded from v0.60.0 to v0.62.0, fixing CVE-2026-78661 (`x/net/html` denial of
+  service via crafted HTML; rated HIGH). It is an indirect dependency. The upgrade also moves
+  `golang.org/x/crypto` to v0.58.0, `golang.org/x/term` to v0.47.0, and `x/sync`, `x/sys` and `x/text`.
+
 ## [v0.17.0] - 2026-12-07
 
 ### Module versions
