@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Breaking changes
+
+- Requires Go 1.27.4 (was 1.26.5).
+
 ## [v0.11.0] - 2026-10-11
 
 Requires Blueprint core v0.15.0.

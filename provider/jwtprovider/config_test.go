@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,7 +66,7 @@ func TestValidate_HMAC(t *testing.T) {
 			cfg := NewJWTConfig()
 			cfg.SigningAlgorithm = alg
 			cfg.CfgSigningKey = &secure.DefaultCredentialConfig{
-				Password: "test-secret-key",
+				Password: testHS512Secret,
 			}
 			
 			err := cfg.Validate()
@@ -76,7 +77,7 @@ func TestValidate_HMAC(t *testing.T) {
 			
 			// Valid configuration with env var
 			envVar := "TEST_JWT_SECRET_" + alg // Make unique for each algorithm
-			require.NoError(t, os.Setenv(envVar, "env-secret-key"))
+			require.NoError(t, os.Setenv(envVar, testHS512Secret))
 			defer func() { _ = os.Unsetenv(envVar) }()
 			
 			cfg2 := NewJWTConfig()
@@ -91,7 +92,7 @@ func TestValidate_HMAC(t *testing.T) {
 			// Valid configuration with file
 			tempDir := t.TempDir()
 			secretFile := filepath.Join(tempDir, "secret.txt")
-			err = os.WriteFile(secretFile, []byte("file-secret-key"), 0600)
+			err = os.WriteFile(secretFile, []byte(testHS512Secret), 0600)
 			require.NoError(t, err)
 			
 			cfg3 := NewJWTConfig()
@@ -378,7 +379,7 @@ func TestValidate_Invalid(t *testing.T) {
 				cfg := NewJWTConfig()
 				cfg.SigningAlgorithm = HS256
 				cfg.CfgSigningKey = &secure.DefaultCredentialConfig{
-					Password: "test-secret",
+					Password: testHS256Secret,
 				}
 				cfg.ExpirationSeconds = 0
 				return cfg
@@ -391,7 +392,7 @@ func TestValidate_Invalid(t *testing.T) {
 				cfg := NewJWTConfig()
 				cfg.SigningAlgorithm = HS256
 				cfg.CfgSigningKey = &secure.DefaultCredentialConfig{
-					Password: "test-secret",
+					Password: testHS256Secret,
 				}
 				cfg.ExpirationSeconds = -100
 				return cfg
@@ -422,7 +423,7 @@ func TestValidate_Idempotent(t *testing.T) {
 	cfg := NewJWTConfig()
 	cfg.SigningAlgorithm = HS256
 	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{
-		Password: "test-secret",
+		Password: testHS256Secret,
 	}
 	
 	// First validation
@@ -446,7 +447,7 @@ func TestKeyConfiguration_Files(t *testing.T) {
 	
 	// Create test key files
 	signingKeyFile := filepath.Join(tempDir, "signing.key")
-	err := os.WriteFile(signingKeyFile, []byte("file-signing-key"), 0600)
+	err := os.WriteFile(signingKeyFile, []byte(testHS256Secret), 0600)
 	require.NoError(t, err)
 	
 	privateKeyPEM, publicKeyPEM := generateRSAKeyPair(t)
@@ -490,7 +491,7 @@ func TestKeyConfiguration_Files(t *testing.T) {
 // Test key configuration with environment variables
 func TestKeyConfiguration_EnvVars(t *testing.T) {
 	// Set up environment variables
-	require.NoError(t, os.Setenv("TEST_SIGNING_KEY", "env-signing-key"))
+	require.NoError(t, os.Setenv("TEST_SIGNING_KEY", testHS256Secret))
 	defer func() { _ = os.Unsetenv("TEST_SIGNING_KEY") }()
 	
 	privateKeyPEM, publicKeyPEM := generateRSAKeyPair(t)
@@ -626,6 +627,9 @@ func TestSigningAlgorithmConstants(t *testing.T) {
 		{ES384, "ES384"},
 		{ES512, "ES512"},
 		{EdDSA, "EdDSA"},
+		{MLDSA44, "ML-DSA-44"},
+		{MLDSA65, "ML-DSA-65"},
+		{MLDSA87, "ML-DSA-87"},
 	}
 	
 	for _, alg := range algorithms {
@@ -665,7 +669,7 @@ func TestCustomExpirationDurations(t *testing.T) {
 			cfg := NewJWTConfig()
 			cfg.SigningAlgorithm = HS256
 			cfg.CfgSigningKey = &secure.DefaultCredentialConfig{
-				Password: "test-secret",
+				Password: testHS256Secret,
 			}
 			cfg.ExpirationSeconds = tt.expirationSeconds
 			
@@ -674,4 +678,197 @@ func TestCustomExpirationDurations(t *testing.T) {
 			assert.Equal(t, tt.expectedDuration, cfg.expiration)
 		})
 	}
+}
+func hmacCfg(alg string, n int) *JWTConfig {
+	cfg := NewJWTConfig()
+	cfg.SigningAlgorithm = alg
+	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: strings.Repeat("k", n)}
+	return cfg
+}
+
+func keyCfg(alg string, priv, pub []byte) *JWTConfig {
+	cfg := NewJWTConfig()
+	cfg.SigningAlgorithm = alg
+	cfg.CfgPrivateKey = &secure.KeyConfig{Key: string(priv)}
+	cfg.CfgPublicKey = &secure.KeyConfig{Key: string(pub)}
+	return cfg
+}
+
+func TestValidate_HMACKeyMinimums(t *testing.T) {
+	for _, tc := range []struct {
+		alg string
+		min int
+	}{{HS256, 32}, {HS384, 48}, {HS512, 64}} {
+		t.Run(tc.alg+" min-1 rejected", func(t *testing.T) {
+			cfg := hmacCfg(tc.alg, tc.min-1)
+			err := cfg.Validate()
+			assert.ErrorIs(t, err, ErrWeakKey)
+			assert.False(t, cfg.validated)
+		})
+		t.Run(tc.alg+" min accepted", func(t *testing.T) {
+			assert.NoError(t, hmacCfg(tc.alg, tc.min).Validate())
+		})
+	}
+}
+
+func TestValidate_WeakKeyViaNewJWTConfigWithKey(t *testing.T) {
+	cfg, err := NewJWTConfigWithKey([]byte(strings.Repeat("k", 16)))
+	require.NoError(t, err)
+	cfg.SigningAlgorithm = HS256
+	assert.ErrorIs(t, cfg.Validate(), ErrWeakKey)
+}
+
+func TestValidate_RSAKeyMinimum(t *testing.T) {
+	priv, pub := generateRSAKeyPairBits(t, 1024)
+	assert.ErrorIs(t, keyCfg(RS256, priv, pub).Validate(), ErrWeakKey)
+}
+
+func TestValidate_AllowWeakKeys(t *testing.T) {
+	t.Run("HMAC", func(t *testing.T) {
+		cfg := hmacCfg(HS256, 10)
+		cfg.AllowWeakKeys = true
+		assert.NoError(t, cfg.Validate())
+	})
+	t.Run("RSA", func(t *testing.T) {
+		priv, pub := generateRSAKeyPairBits(t, 1024)
+		cfg := keyCfg(RS256, priv, pub)
+		cfg.AllowWeakKeys = true
+		assert.NoError(t, cfg.Validate())
+	})
+}
+
+func TestValidate_ECDSACurveMismatch(t *testing.T) {
+	for _, tc := range []struct {
+		alg   string
+		curve elliptic.Curve
+	}{{ES256, elliptic.P384()}, {ES384, elliptic.P256()}, {ES512, elliptic.P384()}} {
+		t.Run(tc.alg, func(t *testing.T) {
+			priv, pub := generateECDSAKeyPairForCurve(t, tc.curve)
+			assert.ErrorIs(t, keyCfg(tc.alg, priv, pub).Validate(), ErrKeyAlgorithmMismatch)
+		})
+	}
+}
+
+func TestValidate_KeyPairMismatch(t *testing.T) {
+	t.Run("RSA", func(t *testing.T) {
+		privA, _ := generateRSAKeyPair(t)
+		_, pubB := generateRSAKeyPair(t)
+		assert.ErrorIs(t, keyCfg(RS256, privA, pubB).Validate(), ErrKeyPairMismatch)
+	})
+	t.Run("ECDSA", func(t *testing.T) {
+		privA, _ := generateECDSAKeyPairForCurve(t, elliptic.P256())
+		_, pubB := generateECDSAKeyPairForCurve(t, elliptic.P256())
+		assert.ErrorIs(t, keyCfg(ES256, privA, pubB).Validate(), ErrKeyPairMismatch)
+	})
+	t.Run("EdDSA", func(t *testing.T) {
+		privA, _ := generateEdDSAKeyPair(t)
+		_, pubB := generateEdDSAKeyPair(t)
+		assert.ErrorIs(t, keyCfg(EdDSA, privA, pubB).Validate(), ErrKeyPairMismatch)
+	})
+}
+
+func TestValidate_AllowWeakKeysKeepsConsistencyChecks(t *testing.T) {
+	t.Run("curve", func(t *testing.T) {
+		priv, pub := generateECDSAKeyPairForCurve(t, elliptic.P384())
+		cfg := keyCfg(ES256, priv, pub)
+		cfg.AllowWeakKeys = true
+		assert.ErrorIs(t, cfg.Validate(), ErrKeyAlgorithmMismatch)
+	})
+	t.Run("pair", func(t *testing.T) {
+		privA, _ := generateRSAKeyPair(t)
+		_, pubB := generateRSAKeyPair(t)
+		cfg := keyCfg(RS256, privA, pubB)
+		cfg.AllowWeakKeys = true
+		assert.ErrorIs(t, cfg.Validate(), ErrKeyPairMismatch)
+	})
+}
+
+func verifyOnlyCfg(alg string, pub []byte) *JWTConfig {
+	cfg := NewJWTConfig()
+	cfg.SigningAlgorithm = alg
+	cfg.CfgPublicKey = &secure.KeyConfig{Key: string(pub)}
+	cfg.VerifyOnly = true
+	return cfg
+}
+
+func validateNoPanic(t *testing.T, cfg *JWTConfig) error {
+	var err error
+	assert.NotPanics(t, func() { err = cfg.Validate() })
+	return err
+}
+
+func TestValidate_VerifyOnly(t *testing.T) {
+	pubs := map[string][]byte{}
+	_, pubs[RS256] = generateRSAKeyPair(t)
+	_, pubs[ES256] = generateECDSAKeyPairForCurve(t, elliptic.P256())
+	_, pubs[ES384] = generateECDSAKeyPairForCurve(t, elliptic.P384())
+	_, pubs[EdDSA] = generateEdDSAKeyPair(t)
+
+	for _, alg := range []string{RS256, ES256, ES384, EdDSA} {
+		t.Run(alg, func(t *testing.T) {
+			cfg := verifyOnlyCfg(alg, pubs[alg])
+			assert.NoError(t, validateNoPanic(t, cfg))
+			assert.True(t, cfg.validated)
+			assert.NotNil(t, cfg.publicKey)
+		})
+	}
+	t.Run("RS256 empty private key config", func(t *testing.T) {
+		cfg := verifyOnlyCfg(RS256, pubs[RS256])
+		cfg.CfgPrivateKey = &secure.KeyConfig{}
+		assert.NoError(t, validateNoPanic(t, cfg))
+	})
+}
+
+func TestValidate_VerifyOnlyRejectsPrivateKey(t *testing.T) {
+	priv, pub := generateRSAKeyPair(t)
+	cfg := keyCfg(RS256, priv, pub)
+	cfg.VerifyOnly = true
+	assert.ErrorIs(t, validateNoPanic(t, cfg), ErrPrivateKeyNotAllowed)
+}
+
+func TestValidate_VerifyOnlyRequiresPublicKey(t *testing.T) {
+	for _, alg := range []string{RS256, ES256, EdDSA} {
+		t.Run(alg, func(t *testing.T) {
+			cfg := NewJWTConfig()
+			cfg.SigningAlgorithm = alg
+			cfg.VerifyOnly = true
+			assert.ErrorIs(t, validateNoPanic(t, cfg), ErrPublicKeyRequired)
+		})
+	}
+	t.Run("RS256 empty public key config", func(t *testing.T) {
+		cfg := NewJWTConfig()
+		cfg.SigningAlgorithm = RS256
+		cfg.VerifyOnly = true
+		cfg.CfgPublicKey = &secure.KeyConfig{}
+		assert.ErrorIs(t, validateNoPanic(t, cfg), ErrPublicKeyRequired)
+	})
+}
+
+func TestValidate_PublicKeyOnlyWithoutVerifyOnly(t *testing.T) {
+	_, pubEC := generateECDSAKeyPairForCurve(t, elliptic.P256())
+	_, pubEd := generateEdDSAKeyPair(t)
+	for alg, pub := range map[string][]byte{ES256: pubEC, EdDSA: pubEd} {
+		t.Run(alg, func(t *testing.T) {
+			cfg := verifyOnlyCfg(alg, pub)
+			cfg.VerifyOnly = false
+			assert.ErrorIs(t, validateNoPanic(t, cfg), ErrPrivateKeyRequired)
+		})
+	}
+}
+
+func TestValidate_VerifyOnlyHMACRejected(t *testing.T) {
+	cfg := hmacCfg(HS256, 64)
+	cfg.VerifyOnly = true
+	assert.ErrorIs(t, validateNoPanic(t, cfg), ErrVerifyOnlyRequiresAsymmetric)
+}
+
+func TestValidate_VerifyOnlyKeepsKeyChecks(t *testing.T) {
+	t.Run("RS256 weak key", func(t *testing.T) {
+		_, pub := generateRSAKeyPairBits(t, 1024)
+		assert.ErrorIs(t, validateNoPanic(t, verifyOnlyCfg(RS256, pub)), ErrWeakKey)
+	})
+	t.Run("ES256 wrong curve", func(t *testing.T) {
+		_, pub := generateECDSAKeyPairForCurve(t, elliptic.P384())
+		assert.ErrorIs(t, validateNoPanic(t, verifyOnlyCfg(ES256, pub)), ErrKeyAlgorithmMismatch)
+	})
 }

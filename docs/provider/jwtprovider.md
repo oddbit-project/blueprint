@@ -8,7 +8,7 @@ The JWT provider offers a complete solution for managing JWT tokens in Go applic
 
 Key features:
 
-- Multiple signing algorithms (HMAC, RSA, ECDSA, EdDSA)
+- Multiple signing algorithms (HMAC, RSA, ECDSA, EdDSA, ML-DSA)
 - Token revocation system with pluggable backends
 - **User token tracking and session management**
 - **Configurable concurrent session limits**
@@ -32,6 +32,9 @@ Key features:
 | **ES384** | ECDSA     | High     | ECDSA key pair      | **Yes**     |
 | **ES512** | ECDSA     | High     | ECDSA key pair      | **Yes**     |
 | **EdDSA** | EdDSA     | High     | Ed25519 key pair    | **Yes**     |
+| **ML-DSA-44** | ML-DSA (FIPS 204, post-quantum) | High | ML-DSA key pair (seed-only PKCS#8 + PKIX) | No |
+| **ML-DSA-65** | ML-DSA (FIPS 204, post-quantum) | High | ML-DSA key pair (seed-only PKCS#8 + PKIX) | No |
+| **ML-DSA-87** | ML-DSA (FIPS 204, post-quantum) | High | ML-DSA key pair (seed-only PKCS#8 + PKIX) | No |
 
 ## Configuration
 
@@ -50,6 +53,8 @@ type JWTConfig struct {
 	MaxTokenSize      int                             `json:"maxTokenSize,omitempty"`   // Maximum token size (bytes)
 	RequireIssuer     bool                            `json:"requireIssuer"`            // Enforce issuer validation
 	RequireAudience   bool                            `json:"requireAudience"`          // Enforce audience validation
+	AllowWeakKeys     bool                            `json:"allowWeakKeys"`            // Skip the HMAC and RSA minimum key sizes (default false, not recommended)
+	VerifyOnly        bool                            `json:"verifyOnly"`               // Public key only: ParseToken works, GenerateToken and Refresh return ErrSigningKeyUnavailable
     
     // User Token Tracking
 	TrackUserTokens   bool                            `json:"trackUserTokens"`          // Enable user token tracking
@@ -67,6 +72,10 @@ const (
 )
 ```
 
+`Validate()` (and so `NewProvider()`) enforces minimum key sizes: HMAC secrets of at least 32/48/64 bytes
+for HS256/HS384/HS512 and RSA keys of at least `MinRSAKeyBits` (2048) bits. `AllowWeakKeys` (default `false`)
+skips only these two size checks.
+
 ## Basic Usage
 
 ### HMAC Algorithms (HS256/HS384/HS512)
@@ -75,6 +84,7 @@ const (
 package main
 
 import (
+    "encoding/hex"
     "fmt"
     "log"
     "github.com/oddbit-project/blueprint/provider/jwtprovider"
@@ -98,7 +108,7 @@ func main() {
     }
     
 	config.CfgSigningKey = &secure.DefaultCredentialConfig{
-        Password: string(signingKey),
+        Password: hex.EncodeToString(signingKey),
     }
 
     // Create JWT provider
@@ -184,6 +194,57 @@ MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu8...
     // Generate and parse tokens same as HMAC example...
 }
 ```
+
+### ML-DSA Algorithms (ML-DSA-44/65/87)
+
+ML-DSA requires jwtprovider v0.11.0 or later, which requires Go 1.27.4.
+
+ML-DSA (FIPS 204) is the post-quantum signature algorithm that RFC 9964 registers for JOSE. The provider
+implements pure ML-DSA with an empty context string and hedged (randomised) signing, using Go's
+`crypto/mldsa`. Keys are PEM: a seed-only PKCS#8 private key and a PKIX public key, like RSA and ECDSA.
+`VerifyOnly` works as for the other asymmetric algorithms, and `Validate()` rejects a public key of a
+different parameter set (`ErrKeyAlgorithmMismatch`) or a private key that does not match the public key
+(`ErrKeyPairMismatch`).
+
+Generate keys with OpenSSL 3.5 or later:
+
+```bash
+openssl genpkey -algorithm ML-DSA-65 -provparam ml-dsa.output_formats=seed-only -out key.pem
+openssl pkey -in key.pem -pubout -out pub.pem
+```
+
+OpenSSL's default private key format holds both the seed and the expanded key, which Go rejects with a
+message pointing at `seed-only`. Convert an existing key with
+`openssl pkey -in old.pem -provparam ml-dsa.output_formats=seed-only -out key.pem`. In Go, use
+`mldsa.GenerateKey` with `x509.MarshalPKCS8PrivateKey` and `x509.MarshalPKIXPublicKey`.
+
+```go
+config := jwtprovider.NewJWTConfig()
+config.SigningAlgorithm = jwtprovider.MLDSA65
+config.CfgPrivateKey = &secure.KeyConfig{KeyFile: "key.pem"}
+config.CfgPublicKey = &secure.KeyConfig{KeyFile: "pub.pem"}
+
+provider, err := jwtprovider.NewProvider(config)
+```
+
+Token sizes are large (measured with this provider's claims and an empty `data`):
+
+| Algorithm | Token size (chars) | Left for custom claims at `MaxTokenSize` 8192 |
+|-----------|--------------------|-----------------------------------------------|
+| ML-DSA-44 | about 3.5 K        | about 4.6 K                                   |
+| ML-DSA-65 | about 4.7 K        | about 3.4 K                                   |
+| ML-DSA-87 | about 6.5 K        | about 1.7 K                                   |
+
+ML-DSA-65 and ML-DSA-87 tokens exceed a browser cookie's ~4 KB limit, so they cannot travel in a cookie.
+
+Notes:
+
+- Go 1.27.4 or later is required.
+- `crypto/mldsa` is unavailable when built against the FIPS 140-3 Go Cryptographic Module v1.0.0; validation
+  then fails with the library's error.
+- The provider registers `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` with golang-jwt's process-wide
+  `jwt.RegisterSigningMethod` in `init`, so an application that registers its own method under one of those
+  names replaces this one.
 
 ## Token Revocation
 
@@ -529,6 +590,10 @@ const (
 	ErrMaxSessionsExceeded     = "maximum concurrent sessions exceeded"
 	ErrTokenTooLarge           = "token too large"
 	ErrTokenParsingTimeout     = "token parsing timeout"
+
+	ErrSigningKeyUnavailable        = "provider is verify-only: no signing key"
+	ErrPrivateKeyNotAllowed         = "private key must not be set on a verify-only config"
+	ErrVerifyOnlyRequiresAsymmetric = "verify-only requires an asymmetric signing algorithm"
 )
 
 // Example error handling
@@ -545,6 +610,15 @@ if err != nil {
 	default:
         log.Fatalf("Token generation failed: %v", err)
     }
+}
+```
+
+The key errors `ErrWeakKey`, `ErrKeyAlgorithmMismatch` and `ErrKeyPairMismatch` come from `NewProvider`/`Validate`, not from `GenerateToken`. `ErrWeakKey` and `ErrKeyAlgorithmMismatch` are returned wrapped, so match them with `errors.Is`, not a `switch err`:
+
+```go
+provider, err := jwtprovider.NewProvider(config)
+if errors.Is(err, jwtprovider.ErrWeakKey) {
+	log.Fatal("signing key is too short for the configured algorithm")
 }
 ```
 
@@ -663,7 +737,7 @@ func loginHandler(provider jwtprovider.JWTProvider) gin.HandlerFunc {
 
 ### Key Management
 
-1. **Use strong keys**: Minimum 256 bits for HMAC, 2048 bits for RSA
+1. **Use strong keys**: The minimums are enforced: 32/48/64 bytes for HS256/HS384/HS512 and 2048 bits for RSA, otherwise `ErrWeakKey` is returned. An ECDSA key on the wrong curve for the algorithm returns `ErrKeyAlgorithmMismatch`, and a private key that does not belong to the public key returns `ErrKeyPairMismatch`. The HMAC minimum counts bytes of the stored secret, not entropy. Inline and file secrets are whitespace-trimmed before counting; env-var secrets are not. `AllowWeakKeys` skips only the HMAC and RSA size minimums, and cannot take RSA below the 1024-bit floor Go's `crypto/rsa` itself enforces.
 2. **Secure storage**: Use Blueprint's secure credential system
 3. **Key rotation**: Implement regular key rotation
 4. **Separate keys**: Use different keys for different environments
@@ -696,6 +770,10 @@ config.TrackUserTokens = true                // Enable session tracking
 config.MaxUserSessions = 5                   // Reasonable session limit
 ```
 
+With ML-DSA-87 a token is about 6.5 K characters, which leaves about 1.7 KB of encoded payload for custom
+claims under the 8192 default. `MaxTokenSize` is configurable per config; the default is not raised for
+every algorithm.
+
 ## JWKS (JSON Web Key Set) Support
 
 ```go
@@ -705,6 +783,58 @@ config.KeyID = "my-key-1"
 // The provider will include the "kid" header in generated tokens
 // This allows for key rotation and multiple simultaneous keys
 ```
+
+### Key rotation: verify-only providers
+
+During a key or algorithm rotation, tokens signed by the retired key must stay verifiable while new
+tokens are signed with the new key. Build one provider per key. The retired key's provider is
+verify-only: set `VerifyOnly = true`, configure only the public key, and destroy the private key.
+`ParseToken` and `RevokeToken` work; `GenerateToken` and `Refresh` return `ErrSigningKeyUnavailable`.
+
+```go
+revocations := jwtprovider.NewRevocationManager(jwtprovider.NewMemoryRevocationBackend())
+
+// new key: signs and verifies
+signerCfg := jwtprovider.NewJWTConfig()
+signerCfg.SigningAlgorithm = jwtprovider.ES256
+signerCfg.CfgPrivateKey = &secure.KeyConfig{KeyEnvVar: "NEW_PRIVATE_KEY"}
+signerCfg.CfgPublicKey = &secure.KeyConfig{KeyEnvVar: "NEW_PUBLIC_KEY"}
+signerCfg.KeyID = "key-2"
+signer, err := jwtprovider.NewProvider(signerCfg, jwtprovider.WithRevocationManager(revocations))
+
+// retired key: verifies only
+oldCfg := jwtprovider.NewJWTConfig()
+oldCfg.SigningAlgorithm = jwtprovider.ES256
+oldCfg.CfgPublicKey = &secure.KeyConfig{KeyEnvVar: "OLD_PUBLIC_KEY"}
+oldCfg.VerifyOnly = true
+verifier, err := jwtprovider.NewProvider(oldCfg, jwtprovider.WithRevocationManager(revocations))
+```
+
+`VerifyOnly` requires an asymmetric algorithm (`ErrVerifyOnlyRequiresAsymmetric` for HMAC) and no
+private key (`ErrPrivateKeyNotAllowed`; an empty `KeyConfig{}` counts as unset). The key size and
+curve checks still apply. Nothing enforces the following, so check it yourself:
+
+- The verifier's `Issuer`, `Audience`, `RequireIssuer` and `RequireAudience` must match the signer's,
+  or every token fails the mandatory-claims check.
+- The verifier's `KeyID` has no effect: `kid` is written only when generating a token and is never
+  checked on parse. Tokens in circulation carry the `kid` the retired key stamped while it was the
+  signer: `"default"` unless overridden, or none when `KeyID` was `""`. A caller that routes by `kid`
+  must map that value to the verifier, give the new signer a different `KeyID`, and decide how to
+  route tokens with no `kid`.
+- There is no cross-key `Refresh`. The new signer's `Refresh` rejects an old-key token with
+  `ErrInvalidToken` (it parses with its own key only), and the verifier's `Refresh` returns
+  `ErrSigningKeyUnavailable`, even for a forged or garbage token, because the guard runs before
+  parsing. To rotate an old-key token, call `verifier.ParseToken`, revoke it with
+  `verifier.RevokeToken` (or `RevokeTokenByID` on either provider; `signer.RevokeToken` re-parses with
+  the new key and fails), then call `signer.GenerateToken`. The `_rotated_at` and `_rotation_count`
+  data that `Refresh` adds is not carried over unless you do it.
+- Pass the signer's `RevocationManager` to the verifier so a revocation through either is seen by
+  both. Even then, `RevokeAllUserTokens` with the memory backend revokes only token IDs this process
+  tracked at `GenerateToken`, so it does not reach tokens the retired key minted before a restart.
+- `TrackUserTokens` and `MaxUserSessions` have no effect on a verify-only config, because tracking
+  happens in `GenerateToken`.
+- Do not mutate a `JWTConfig` after `NewProvider`: the provider keeps the pointer, and flipping
+  `VerifyOnly` to `false` afterwards reaches the nil private key.
 
 ## Performance Considerations
 
@@ -723,6 +853,7 @@ config.KeyID = "my-key-1"
 package main
 
 import (
+    "encoding/hex"
     "github.com/gin-gonic/gin"
     "github.com/oddbit-project/blueprint/log"
     "github.com/oddbit-project/blueprint/provider/httpserver"
@@ -769,7 +900,7 @@ func main() {
         os.Exit(1)
     }
     
-	config.CfgSigningKey = &secure.DefaultCredentialConfig{Password: string(signingKey)}
+	config.CfgSigningKey = &secure.DefaultCredentialConfig{Password: hex.EncodeToString(signingKey)}
 
     // Create provider with revocation
 	revocationBackend := jwtprovider.NewMemoryRevocationBackend()

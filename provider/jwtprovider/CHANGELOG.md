@@ -4,6 +4,48 @@ All notable changes to the Blueprint JWT provider will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [v0.11.0] - 2026-12-07
+
+Requires Go 1.27.4 and Blueprint core v0.11.0 or later. v0.10.0 is the last release on Go 1.26.5.
+
+### Added
+
+- ML-DSA-44, ML-DSA-65 and ML-DSA-87 signing algorithms (FIPS 204, registered for JOSE by
+  RFC 9964): pure ML-DSA, empty context, hedged signing, via Go's `crypto/mldsa`. Keys are PEM
+  seed-only PKCS#8 and PKIX; keys written by OpenSSL's default (seed and expanded) format must be
+  converted with `openssl pkey -provparam ml-dsa.output_formats=seed-only`. Works with
+  `VerifyOnly`, and the key-pair and parameter-set checks apply.
+
+### Breaking changes
+
+- The module requires Go 1.27.4 (was 1.26.5).
+
+## [v0.10.0] - 2026-12-07
+
+Requires Go 1.26.5 and Blueprint core v0.11.0 or later. Configurations that validated before can now fail.
+
+### Added
+
+- `VerifyOnly`: an asymmetric config with only a public key builds a provider that parses and
+  revokes tokens; `GenerateToken` and `Refresh` return `ErrSigningKeyUnavailable`. Setting a private
+  key, or an HMAC algorithm, on a verify-only config fails validation. Intended for verifying tokens
+  from a retired key during key or algorithm rotation.
+
+### Breaking changes
+
+- `Validate()` (and so `NewProvider()`) now rejects HMAC secrets shorter than the hash output
+  (32/48/64 bytes for HS256/HS384/HS512, RFC 7518 §3.2) and RSA keys under 2048 bits (RFC 7518
+  §3.3) with `ErrWeakKey`. Set `AllowWeakKeys` to accept them during a migration; it skips only
+  these two size checks.
+- `Validate()` now rejects an ECDSA key whose curve does not match the algorithm
+  (`ErrKeyAlgorithmMismatch`) and a private key that does not match the configured public key
+  (`ErrKeyPairMismatch`), for RSA, ECDSA and EdDSA. Both used to build a provider that failed at the
+  first `GenerateToken` or on every verification.
+
+### Fixed
+
+- `Refresh` no longer panics on a token generated with nil or empty data; it now revokes the old token and returns a rotated one as for any other.
+
 ## [v0.9.0] - 2026-09-27
 
 Requires Blueprint core v0.11.0.

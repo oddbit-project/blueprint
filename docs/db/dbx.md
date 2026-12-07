@@ -235,7 +235,9 @@ A value fits when it is assignable to the field's type or converts to it without
   declare typed fields in the PATCH struct (`optional.Optional[int64]`), which decode the number exactly, or
   decode with `UseNumber`.
 - Other conversions are allowed only within the same kind (`string` into a named string type) or between
-  `string` and `[]byte`. An `int` is never turned into a one-character string, and a string is never parsed into
+  `string` and `[]byte` (including a named slice of `byte`, such as `json.RawMessage`). A slice of a
+  named byte type (`type B byte`; `[]B`) is never converted to or from a string, whichever Go version
+  built the program. An `int` is never turned into a one-character string, and a string is never parsed into
   a `time.Time`: decode such values first (`Optional[time.Time]` does this).
 - A pointer field accepts the pointee or a pointer; the stored value is the pointee (`nil` for a nil pointer).
 - `nil` is accepted only by fields that can hold NULL: pointers, interfaces, maps, slices, and NULL-style structs,

@@ -1,6 +1,6 @@
 module github.com/oddbit-project/blueprint/provider/franz
 
-go 1.26.5
+go 1.27.4
 
 require (
 	github.com/oddbit-project/blueprint v0.15.0

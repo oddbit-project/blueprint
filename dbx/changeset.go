@@ -80,7 +80,10 @@ func NewChangeset[T any](repo *Repository[T]) *Changeset[T] {
 //     one for a non-numeric field, does not fit;
 //   - otherwise a conversion is allowed only between types of the same
 //     kind (e.g. string into a named string type) or between string and
-//     []byte, so an int is never turned into a one-rune string.
+//     []byte (or a named slice of byte, such as json.RawMessage), so an int
+//     is never turned into a one-rune string; a slice of a named byte type
+//     is never converted to or from a string, whichever Go version built
+//     the program.
 //
 // For a pointer field the value may be given either as a pointer or as
 // the pointee; the stored value is the pointee (nil for a nil pointer),
@@ -340,9 +343,14 @@ func fitJSONNumber(n json.Number, tt reflect.Type) (any, bool) {
 	return out.Interface(), true
 }
 
-// isStringBytes reports whether a is a string kind and b a byte slice.
+// isStringBytes reports whether a is a string kind and b a slice whose element
+// is an unnamed byte type ([]byte, or a named slice of it such as
+// json.RawMessage). A slice of a named byte type is excluded explicitly:
+// reflect allows that conversion from Go 1.27 on, and dbx rejects it on every
+// toolchain.
 func isStringBytes(a, b reflect.Type) bool {
-	return a.Kind() == reflect.String && b.Kind() == reflect.Slice && b.Elem().Kind() == reflect.Uint8
+	return a.Kind() == reflect.String && b.Kind() == reflect.Slice &&
+		b.Elem().Kind() == reflect.Uint8 && b.Elem().PkgPath() == ""
 }
 
 func isIntKind(k reflect.Kind) bool {

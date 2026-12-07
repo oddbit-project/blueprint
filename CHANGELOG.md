@@ -17,6 +17,30 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+## [v0.17.0] - 2026-12-07
+
+### Module versions
+
+Core v0.17.0, and `provider/jwtprovider` v0.10.0 and v0.11.0. jwtprovider v0.10.0 (key-material
+validation, verify-only providers, a `Refresh` fix) is tagged from `9aaa60e` and is its last release on
+Go 1.26.5; v0.11.0 adds ML-DSA-44/65/87 signing and requires Go 1.27.4. Both require core v0.11.0 or
+later. No other provider is released: their `[Unreleased]` sections carry the Go 1.27.4 requirement (and,
+for `provider/httpserver`, the #145 doc-comment fix), which ships with each one's next release. They work
+with core v0.17.0 at their current versions.
+
+### Fixed
+
+- dbx: `Changeset.Set` now rejects a string for a column whose type is a slice of a named byte type (and the
+  reverse) on every Go toolchain. Built with Go 1.27, `reflect` allows that conversion and `Set` accepted it.
+
+### Breaking changes
+
+- **Go 1.27.4**: core now requires Go 1.27.4 (was 1.26.5), and so does every provider module from its
+  next release. A consumer's `go get` of such a release raises the consumer's own `go` line (and with it
+  their binaries' GODEBUG defaults). The move comes with `provider/jwtprovider`'s ML-DSA support (Go's
+  `crypto/mldsa`). Core v0.16.0 is core's last release on Go 1.26, jwtprovider v0.10.0 is jwtprovider's,
+  and each other provider's current tag is its last.
+
 ## [v0.16.0] - 2026-10-18
 
 ### Module versions

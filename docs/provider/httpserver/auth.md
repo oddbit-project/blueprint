@@ -245,13 +245,16 @@ JSON Web Token authentication with comprehensive claim validation.
 
 ```go
 import (
+    "github.com/oddbit-project/blueprint/crypt/secure"
     "github.com/oddbit-project/blueprint/provider/httpserver/auth"
     "github.com/oddbit-project/blueprint/provider/jwtprovider"
 )
 
-// Configure JWT provider
-jwtConfig := jwtprovider.NewConfig()
-jwtConfig.SecretKey = "your-jwt-secret"
+// Configure JWT provider (HS256 needs a secret of at least 32 bytes; see the JWT provider docs for
+// the other algorithms and their key requirements)
+jwtConfig := jwtprovider.NewJWTConfig()
+jwtConfig.SigningAlgorithm = jwtprovider.HS256
+jwtConfig.CfgSigningKey = &secure.DefaultCredentialConfig{PasswordEnvVar: "JWT_SECRET"}
 jwtConfig.Issuer = "your-app"
 
 jwtProvider, err := jwtprovider.NewProvider(jwtConfig)
@@ -666,14 +669,18 @@ admin.Use(requireRole("admin"))
 
 ### JWT Configuration
 
+JWT settings are `jwtprovider.JWTConfig`; the full field list, supported algorithms (including
+ML-DSA), key-size minimums and verify-only providers are in the [JWT provider docs](../jwtprovider.md).
+The common fields:
+
 ```go
-type JWTConfig struct {
-    SecretKey    string `json:"secretKey"`
-    Issuer       string `json:"issuer"`
-    Audience     string `json:"audience"`
-    ExpirationHours int `json:"expirationHours"`
-    Algorithm    string `json:"algorithm"`
-}
+jwtConfig := jwtprovider.NewJWTConfig()
+jwtConfig.SigningAlgorithm = jwtprovider.ES256        // signingAlgorithm
+jwtConfig.CfgPrivateKey = &secure.KeyConfig{KeyFile: "/etc/app/jwt.key"} // privateKey (PKCS#8 PEM)
+jwtConfig.CfgPublicKey = &secure.KeyConfig{KeyFile: "/etc/app/jwt.pub"}  // publicKey (PKIX PEM)
+jwtConfig.Issuer = "your-app"                          // issuer
+jwtConfig.Audience = "your-api"                        // audience
+jwtConfig.ExpirationSeconds = 3600                     // expirationSeconds
 ```
 
 ### Session Configuration
@@ -721,7 +728,7 @@ type HMACConfig struct {
 
 3. **Token Expiration**: Configure appropriate token lifetimes
    ```go
-   jwtConfig.ExpirationHours = 1  // Short-lived tokens
+   jwtConfig.ExpirationSeconds = 3600  // Short-lived tokens
    sessionConfig.ExpirationSeconds = 3600  // 1 hour sessions
    ```
 

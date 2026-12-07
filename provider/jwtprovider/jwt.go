@@ -103,6 +103,9 @@ func NewProvider(cfg *JWTConfig, opts ...ProviderOpts) (JWTProvider, error) {
 
 // GenerateToken generate a JWT token using the specified alg, and optionally include the customClaims data
 func (j *jwtProvider) GenerateToken(subject string, data map[string]any) (string, error) {
+	if j.cfg.VerifyOnly {
+		return "", ErrSigningKeyUnavailable
+	}
 	// Check session limit if enabled
 	if j.cfg.TrackUserTokens && j.cfg.MaxUserSessions > 0 {
 		if err := j.enforceSessionLimit(subject); err != nil {
@@ -162,7 +165,7 @@ func (j *jwtProvider) GenerateToken(subject string, data map[string]any) (string
 				return "", err
 			}
 		}
-	case RS256, RS384, RS512, ES256, ES384, ES512:
+	case RS256, RS384, RS512, ES256, ES384, ES512, MLDSA44, MLDSA65, MLDSA87:
 		if data, err := j.cfg.privateKey.GetBytes(); err == nil {
 			if cert, err := x509.ParsePKCS8PrivateKey(data); err == nil {
 				tokenString, err = token.SignedString(cert)
@@ -231,7 +234,7 @@ func (j *jwtProvider) ParseToken(tokenString string) (*Claims, error) {
 			switch j.cfg.SigningAlgorithm {
 			case HS256, HS384, HS512:
 				return j.cfg.signingKey.GetBytes()
-			case RS256, RS384, RS512, ES256, ES384, ES512:
+			case RS256, RS384, RS512, ES256, ES384, ES512, MLDSA44, MLDSA65, MLDSA87:
 				bytes, err := j.cfg.publicKey.GetBytes()
 				if err != nil {
 					return nil, err
@@ -318,10 +321,16 @@ func (j *jwtProvider) validateMandatoryClaims(claims *Claims) error {
 
 // Refresh refreshes a JWT token with token rotation
 func (j *jwtProvider) Refresh(tokenString string) (string, error) {
+	if j.cfg.VerifyOnly {
+		return "", ErrSigningKeyUnavailable
+	}
 	// ParseToken existing token
 	claims, err := j.ParseToken(tokenString)
 	if err != nil {
 		return "", err
+	}
+	if claims.Data == nil {
+		claims.Data = make(map[string]any, 2)
 	}
 
 	// Add rotation metadata to ensure token uniqueness and track rotations
