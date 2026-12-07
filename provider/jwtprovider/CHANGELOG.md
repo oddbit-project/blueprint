@@ -4,9 +4,9 @@ All notable changes to the Blueprint JWT provider will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## [Unreleased: v0.11.0]
+## [v0.11.0] - 2026-12-07
 
-Requires Go 1.27.4. Tag v0.10.0 (key validation, verify-only) from commit 9aaa60e (the last commit before the Go 1.27.4 move, on Go 1.26.5).
+Requires Go 1.27.4 and Blueprint core v0.11.0 or later. v0.10.0 is the last release on Go 1.26.5.
 
 ### Added
 
@@ -20,9 +20,9 @@ Requires Go 1.27.4. Tag v0.10.0 (key validation, verify-only) from commit 9aaa60
 
 - The module requires Go 1.27.4 (was 1.26.5).
 
-## [Unreleased: v0.10.0]
+## [v0.10.0] - 2026-12-07
 
-Release as v0.10.0: configurations that validated before can now fail.
+Requires Go 1.26.5 and Blueprint core v0.11.0 or later. Configurations that validated before can now fail.
 
 ### Added
 
