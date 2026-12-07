@@ -24,6 +24,8 @@ Blueprint is a modular Go application framework for building web applications an
 
 ### Installation
 
+Blueprint requires Go 1.27.4 or later.
+
 ```bash
 # Install core framework
 go get github.com/oddbit-project/blueprint
@@ -64,7 +66,8 @@ Blueprint provides:
   - Device fingerprinting for security monitoring
   - Cookie-based session management with multiple backends
 - Authentication providers:
-  - JWT authentication with symmetric/asymmetric key support
+  - JWT authentication with symmetric/asymmetric key support (HMAC, RSA, ECDSA, EdDSA and post-quantum ML-DSA),
+    key-material validation and verify-only providers for key rotation
   - Token revocation system
   - HTPasswd file-based authentication
 - Database connectivity (PostgreSQL, SQLite, ClickHouse)
