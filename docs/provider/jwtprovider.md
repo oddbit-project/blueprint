@@ -535,6 +535,10 @@ const (
 	ErrMaxSessionsExceeded     = "maximum concurrent sessions exceeded"
 	ErrTokenTooLarge           = "token too large"
 	ErrTokenParsingTimeout     = "token parsing timeout"
+
+	ErrSigningKeyUnavailable        = "provider is verify-only: no signing key"
+	ErrPrivateKeyNotAllowed         = "private key must not be set on a verify-only config"
+	ErrVerifyOnlyRequiresAsymmetric = "verify-only requires an asymmetric signing algorithm"
 )
 
 // Example error handling
@@ -721,6 +725,58 @@ config.KeyID = "my-key-1"
 // The provider will include the "kid" header in generated tokens
 // This allows for key rotation and multiple simultaneous keys
 ```
+
+### Key rotation: verify-only providers
+
+During a key or algorithm rotation, tokens signed by the retired key must stay verifiable while new
+tokens are signed with the new key. Build one provider per key. The retired key's provider is
+verify-only: set `VerifyOnly = true`, configure only the public key, and destroy the private key.
+`ParseToken` and `RevokeToken` work; `GenerateToken` and `Refresh` return `ErrSigningKeyUnavailable`.
+
+```go
+revocations := jwtprovider.NewRevocationManager(jwtprovider.NewMemoryRevocationBackend())
+
+// new key: signs and verifies
+signerCfg := jwtprovider.NewJWTConfig()
+signerCfg.SigningAlgorithm = jwtprovider.ES256
+signerCfg.CfgPrivateKey = &secure.KeyConfig{KeyEnvVar: "NEW_PRIVATE_KEY"}
+signerCfg.CfgPublicKey = &secure.KeyConfig{KeyEnvVar: "NEW_PUBLIC_KEY"}
+signerCfg.KeyID = "key-2"
+signer, err := jwtprovider.NewProvider(signerCfg, jwtprovider.WithRevocationManager(revocations))
+
+// retired key: verifies only
+oldCfg := jwtprovider.NewJWTConfig()
+oldCfg.SigningAlgorithm = jwtprovider.ES256
+oldCfg.CfgPublicKey = &secure.KeyConfig{KeyEnvVar: "OLD_PUBLIC_KEY"}
+oldCfg.VerifyOnly = true
+verifier, err := jwtprovider.NewProvider(oldCfg, jwtprovider.WithRevocationManager(revocations))
+```
+
+`VerifyOnly` requires an asymmetric algorithm (`ErrVerifyOnlyRequiresAsymmetric` for HMAC) and no
+private key (`ErrPrivateKeyNotAllowed`; an empty `KeyConfig{}` counts as unset). The key size and
+curve checks still apply. Nothing enforces the following, so check it yourself:
+
+- The verifier's `Issuer`, `Audience`, `RequireIssuer` and `RequireAudience` must match the signer's,
+  or every token fails the mandatory-claims check.
+- The verifier's `KeyID` has no effect: `kid` is written only when generating a token and is never
+  checked on parse. Tokens in circulation carry the `kid` the retired key stamped while it was the
+  signer: `"default"` unless overridden, or none when `KeyID` was `""`. A caller that routes by `kid`
+  must map that value to the verifier, give the new signer a different `KeyID`, and decide how to
+  route tokens with no `kid`.
+- There is no cross-key `Refresh`. The new signer's `Refresh` rejects an old-key token with
+  `ErrInvalidToken` (it parses with its own key only), and the verifier's `Refresh` returns
+  `ErrSigningKeyUnavailable`, even for a forged or garbage token, because the guard runs before
+  parsing. To rotate an old-key token, call `verifier.ParseToken`, revoke it with
+  `verifier.RevokeToken` (or `RevokeTokenByID` on either provider; `signer.RevokeToken` re-parses with
+  the new key and fails), then call `signer.GenerateToken`. The `_rotated_at` and `_rotation_count`
+  data that `Refresh` adds is not carried over unless you do it.
+- Pass the signer's `RevocationManager` to the verifier so a revocation through either is seen by
+  both. Even then, `RevokeAllUserTokens` with the memory backend revokes only token IDs this process
+  tracked at `GenerateToken`, so it does not reach tokens the retired key minted before a restart.
+- `TrackUserTokens` and `MaxUserSessions` have no effect on a verify-only config, because tracking
+  happens in `GenerateToken`.
+- Do not mutate a `JWTConfig` after `NewProvider`: the provider keeps the pointer, and flipping
+  `VerifyOnly` to `false` afterwards reaches the nil private key.
 
 ## Performance Considerations
 

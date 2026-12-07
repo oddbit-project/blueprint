@@ -779,3 +779,93 @@ func TestValidate_AllowWeakKeysKeepsConsistencyChecks(t *testing.T) {
 		assert.ErrorIs(t, cfg.Validate(), ErrKeyPairMismatch)
 	})
 }
+
+func verifyOnlyCfg(alg string, pub []byte) *JWTConfig {
+	cfg := NewJWTConfig()
+	cfg.SigningAlgorithm = alg
+	cfg.CfgPublicKey = &secure.KeyConfig{Key: string(pub)}
+	cfg.VerifyOnly = true
+	return cfg
+}
+
+func validateNoPanic(t *testing.T, cfg *JWTConfig) error {
+	var err error
+	assert.NotPanics(t, func() { err = cfg.Validate() })
+	return err
+}
+
+func TestValidate_VerifyOnly(t *testing.T) {
+	pubs := map[string][]byte{}
+	_, pubs[RS256] = generateRSAKeyPair(t)
+	_, pubs[ES256] = generateECDSAKeyPairForCurve(t, elliptic.P256())
+	_, pubs[ES384] = generateECDSAKeyPairForCurve(t, elliptic.P384())
+	_, pubs[EdDSA] = generateEdDSAKeyPair(t)
+
+	for _, alg := range []string{RS256, ES256, ES384, EdDSA} {
+		t.Run(alg, func(t *testing.T) {
+			cfg := verifyOnlyCfg(alg, pubs[alg])
+			assert.NoError(t, validateNoPanic(t, cfg))
+			assert.True(t, cfg.validated)
+			assert.NotNil(t, cfg.publicKey)
+		})
+	}
+	t.Run("RS256 empty private key config", func(t *testing.T) {
+		cfg := verifyOnlyCfg(RS256, pubs[RS256])
+		cfg.CfgPrivateKey = &secure.KeyConfig{}
+		assert.NoError(t, validateNoPanic(t, cfg))
+	})
+}
+
+func TestValidate_VerifyOnlyRejectsPrivateKey(t *testing.T) {
+	priv, pub := generateRSAKeyPair(t)
+	cfg := keyCfg(RS256, priv, pub)
+	cfg.VerifyOnly = true
+	assert.ErrorIs(t, validateNoPanic(t, cfg), ErrPrivateKeyNotAllowed)
+}
+
+func TestValidate_VerifyOnlyRequiresPublicKey(t *testing.T) {
+	for _, alg := range []string{RS256, ES256, EdDSA} {
+		t.Run(alg, func(t *testing.T) {
+			cfg := NewJWTConfig()
+			cfg.SigningAlgorithm = alg
+			cfg.VerifyOnly = true
+			assert.ErrorIs(t, validateNoPanic(t, cfg), ErrPublicKeyRequired)
+		})
+	}
+	t.Run("RS256 empty public key config", func(t *testing.T) {
+		cfg := NewJWTConfig()
+		cfg.SigningAlgorithm = RS256
+		cfg.VerifyOnly = true
+		cfg.CfgPublicKey = &secure.KeyConfig{}
+		assert.ErrorIs(t, validateNoPanic(t, cfg), ErrPublicKeyRequired)
+	})
+}
+
+func TestValidate_PublicKeyOnlyWithoutVerifyOnly(t *testing.T) {
+	_, pubEC := generateECDSAKeyPairForCurve(t, elliptic.P256())
+	_, pubEd := generateEdDSAKeyPair(t)
+	for alg, pub := range map[string][]byte{ES256: pubEC, EdDSA: pubEd} {
+		t.Run(alg, func(t *testing.T) {
+			cfg := verifyOnlyCfg(alg, pub)
+			cfg.VerifyOnly = false
+			assert.ErrorIs(t, validateNoPanic(t, cfg), ErrPrivateKeyRequired)
+		})
+	}
+}
+
+func TestValidate_VerifyOnlyHMACRejected(t *testing.T) {
+	cfg := hmacCfg(HS256, 64)
+	cfg.VerifyOnly = true
+	assert.ErrorIs(t, validateNoPanic(t, cfg), ErrVerifyOnlyRequiresAsymmetric)
+}
+
+func TestValidate_VerifyOnlyKeepsKeyChecks(t *testing.T) {
+	t.Run("RS256 weak key", func(t *testing.T) {
+		_, pub := generateRSAKeyPairBits(t, 1024)
+		assert.ErrorIs(t, validateNoPanic(t, verifyOnlyCfg(RS256, pub)), ErrWeakKey)
+	})
+	t.Run("ES256 wrong curve", func(t *testing.T) {
+		_, pub := generateECDSAKeyPairForCurve(t, elliptic.P384())
+		assert.ErrorIs(t, validateNoPanic(t, verifyOnlyCfg(ES256, pub)), ErrKeyAlgorithmMismatch)
+	})
+}

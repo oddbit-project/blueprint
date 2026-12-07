@@ -42,6 +42,10 @@ const (
 	ErrWeakKey               = utils.Error("key is shorter than the minimum for the signing algorithm")
 	ErrKeyAlgorithmMismatch  = utils.Error("key does not match the signing algorithm")
 	ErrKeyPairMismatch       = utils.Error("private key does not match public key")
+
+	ErrSigningKeyUnavailable        = utils.Error("provider is verify-only: no signing key")
+	ErrPrivateKeyNotAllowed         = utils.Error("private key must not be set on a verify-only config")
+	ErrVerifyOnlyRequiresAsymmetric = utils.Error("verify-only requires an asymmetric signing algorithm")
 )
 
 // MinRSAKeyBits is the minimum RSA modulus size accepted unless AllowWeakKeys is set
@@ -62,6 +66,7 @@ type JWTConfig struct {
 	RequireIssuer   bool `json:"requireIssuer"`   // Mandatory issuer validation
 	RequireAudience bool `json:"requireAudience"` // Mandatory audience validation
 	AllowWeakKeys   bool `json:"allowWeakKeys"`   // Skip the HMAC and RSA minimum key sizes (not recommended)
+	VerifyOnly      bool `json:"verifyOnly"`      // Public key only: ParseToken works, GenerateToken and Refresh return ErrSigningKeyUnavailable
 
 	// User token tracking
 	TrackUserTokens bool `json:"trackUserTokens"`           // Enable user token tracking
@@ -177,6 +182,36 @@ func (c *JWTConfig) requireRSA() error {
 		}
 		// process cert
 		key, err := decodePublicRSA([]byte(data))
+		if err != nil {
+			return err
+		}
+		c.publicKey, err = secure.NewCredential(key, secure.RandomKey32(), false)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// requirePublicKeyOnly prepares the internal public key of a verify-only config; it never touches the
+// private key derivation branches
+func (c *JWTConfig) requirePublicKeyOnly(decode func([]byte) ([]byte, error)) error {
+	// a non-nil but empty CfgPrivateKey counts as unset here, unlike in requireRSA, because JSON-decoded configs often materialise empty structs
+	if c.privateKey != nil || (c.CfgPrivateKey != nil && !c.CfgPrivateKey.IsEmpty()) {
+		return ErrPrivateKeyNotAllowed
+	}
+
+	if (c.CfgPublicKey == nil && c.publicKey == nil) || (c.CfgPublicKey != nil && c.CfgPublicKey.IsEmpty()) {
+		return ErrPublicKeyRequired
+	}
+
+	if c.CfgPublicKey != nil {
+		data, err := c.CfgPublicKey.Fetch()
+		if err != nil {
+			return err
+		}
+		key, err := decode([]byte(data))
 		if err != nil {
 			return err
 		}
@@ -337,6 +372,9 @@ func (c *JWTConfig) Validate() error {
 	// ParseToken keys based on algorithm type
 	switch c.SigningAlgorithm {
 	case HS256, HS384, HS512:
+		if c.VerifyOnly {
+			return ErrVerifyOnlyRequiresAsymmetric
+		}
 		// HMAC algorithms require signing key
 		if err := c.requireSigningKey(); err != nil {
 			return err
@@ -344,19 +382,31 @@ func (c *JWTConfig) Validate() error {
 
 	case RS256, RS384, RS512:
 		// RSA algorithms require private key for signing, public key for verification
-		if err := c.requireRSA(); err != nil {
+		if c.VerifyOnly {
+			if err := c.requirePublicKeyOnly(decodePublicRSA); err != nil {
+				return err
+			}
+		} else if err := c.requireRSA(); err != nil {
 			return err
 		}
 
 	case ES256, ES384, ES512:
 		// ECDSA algorithms require private key for signing, public key for verification
-		if err := c.requireECDSA(); err != nil {
+		if c.VerifyOnly {
+			if err := c.requirePublicKeyOnly(decodePublicECDSA); err != nil {
+				return err
+			}
+		} else if err := c.requireECDSA(); err != nil {
 			return err
 		}
 
 	case EdDSA:
 		// ECDSA algorithms require private key for signing, public key for verification
-		if err := c.requireEdDSA(); err != nil {
+		if c.VerifyOnly {
+			if err := c.requirePublicKeyOnly(decodePublicEdDSA); err != nil {
+				return err
+			}
+		} else if err := c.requireEdDSA(); err != nil {
 			return err
 		}
 	default:
@@ -423,6 +473,9 @@ func (c *JWTConfig) checkKeyMaterial() error {
 			return fmt.Errorf("%w: %s requires curve %s, got %s", ErrKeyAlgorithmMismatch, c.SigningAlgorithm, want, got)
 		}
 	case EdDSA:
+		if c.privateKey == nil {
+			return nil
+		}
 		priv, err := c.privateKey.GetBytes()
 		if err != nil {
 			return err
@@ -443,21 +496,32 @@ func (c *JWTConfig) checkKeyMaterial() error {
 
 // checkKeyPair verifies the RSA/ECDSA private key belongs to the public key and returns the public key
 func (c *JWTConfig) checkKeyPair() (crypto.PublicKey, error) {
-	privDER, err := c.privateKey.GetBytes()
-	if err != nil {
-		return nil, err
+	var privDER []byte
+	var err error
+	// verify-only configs have no private key to compare against
+	if c.privateKey != nil {
+		privDER, err = c.privateKey.GetBytes()
+		if err != nil {
+			return nil, err
+		}
 	}
 	pubDER, err := c.publicKey.GetBytes()
 	if err != nil {
 		return nil, err
 	}
-	privKey, err := x509.ParsePKCS8PrivateKey(privDER)
-	if err != nil {
-		return nil, ErrInvalidPrivateKey
+	var privKey any
+	if c.privateKey != nil {
+		privKey, err = x509.ParsePKCS8PrivateKey(privDER)
+		if err != nil {
+			return nil, ErrInvalidPrivateKey
+		}
 	}
 	pub, err := x509.ParsePKIXPublicKey(pubDER)
 	if err != nil {
 		return nil, ErrInvalidPublicKey
+	}
+	if c.privateKey == nil {
+		return pub, nil
 	}
 	signer, ok := privKey.(crypto.Signer)
 	if !ok {

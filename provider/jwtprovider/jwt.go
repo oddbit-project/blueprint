@@ -103,6 +103,9 @@ func NewProvider(cfg *JWTConfig, opts ...ProviderOpts) (JWTProvider, error) {
 
 // GenerateToken generate a JWT token using the specified alg, and optionally include the customClaims data
 func (j *jwtProvider) GenerateToken(subject string, data map[string]any) (string, error) {
+	if j.cfg.VerifyOnly {
+		return "", ErrSigningKeyUnavailable
+	}
 	// Check session limit if enabled
 	if j.cfg.TrackUserTokens && j.cfg.MaxUserSessions > 0 {
 		if err := j.enforceSessionLimit(subject); err != nil {
@@ -318,6 +321,9 @@ func (j *jwtProvider) validateMandatoryClaims(claims *Claims) error {
 
 // Refresh refreshes a JWT token with token rotation
 func (j *jwtProvider) Refresh(tokenString string) (string, error) {
+	if j.cfg.VerifyOnly {
+		return "", ErrSigningKeyUnavailable
+	}
 	// ParseToken existing token
 	claims, err := j.ParseToken(tokenString)
 	if err != nil {

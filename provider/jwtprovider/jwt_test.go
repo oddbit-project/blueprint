@@ -1019,3 +1019,90 @@ func TestEdgeCases(t *testing.T) {
 		assert.NoError(t, err)
 	})
 }
+func verifyOnlyPair(t *testing.T, alg string) (signer, verifier *JWTConfig, other *JWTConfig) {
+	gen := func() (priv, pub []byte) {
+		switch alg {
+		case RS256:
+			return generateRSAKeyPair(t)
+		case ES256:
+			return generateECDSAKeyPairForCurve(t, elliptic.P256())
+		default:
+			return generateEdDSAKeyPair(t)
+		}
+	}
+	priv, pub := gen()
+	signer = NewJWTConfig()
+	signer.SigningAlgorithm = alg
+	signer.CfgPrivateKey = &secure.KeyConfig{Key: string(priv)}
+	signer.CfgPublicKey = &secure.KeyConfig{Key: string(pub)}
+	verifier = NewJWTConfig()
+	verifier.SigningAlgorithm = alg
+	verifier.CfgPublicKey = &secure.KeyConfig{Key: string(pub)}
+	verifier.VerifyOnly = true
+	otherPriv, otherPub := gen()
+	other = NewJWTConfig()
+	other.SigningAlgorithm = alg
+	other.CfgPrivateKey = &secure.KeyConfig{Key: string(otherPriv)}
+	other.CfgPublicKey = &secure.KeyConfig{Key: string(otherPub)}
+	return
+}
+
+func TestVerifyOnlyProvider_ParsesSignerTokens(t *testing.T) {
+	for _, alg := range []string{RS256, ES256, EdDSA} {
+		t.Run(alg, func(t *testing.T) {
+			signerCfg, verifierCfg, otherCfg := verifyOnlyPair(t, alg)
+			signer, err := NewProvider(signerCfg)
+			require.NoError(t, err)
+			verifier, err := NewProvider(verifierCfg)
+			require.NoError(t, err)
+			other, err := NewProvider(otherCfg)
+			require.NoError(t, err)
+
+			token, err := signer.GenerateToken("user-1", map[string]any{"k": "v"})
+			require.NoError(t, err)
+			claims, err := verifier.ParseToken(token)
+			require.NoError(t, err)
+			assert.Equal(t, "user-1", claims.Subject)
+			assert.Equal(t, "v", claims.Data["k"])
+
+			foreign, err := other.GenerateToken("user-1", map[string]any{"k": "v"})
+			require.NoError(t, err)
+			_, err = verifier.ParseToken(foreign)
+			assert.ErrorIs(t, err, ErrInvalidToken)
+		})
+	}
+}
+
+func TestVerifyOnlyProvider_GenerateTokenUnavailable(t *testing.T) {
+	_, verifierCfg, _ := verifyOnlyPair(t, ES256)
+	verifier, err := NewProvider(verifierCfg)
+	require.NoError(t, err)
+	var token string
+	assert.NotPanics(t, func() { token, err = verifier.GenerateToken("user-1", nil) })
+	assert.ErrorIs(t, err, ErrSigningKeyUnavailable)
+	assert.Empty(t, token)
+}
+
+func TestVerifyOnlyProvider_RefreshDoesNotRevoke(t *testing.T) {
+	signerCfg, verifierCfg, _ := verifyOnlyPair(t, ES256)
+	signer, err := NewProvider(signerCfg)
+	require.NoError(t, err)
+	verifier, err := NewProvider(verifierCfg, WithRevocationManager(NewRevocationManager(NewMemoryRevocationBackend())))
+	require.NoError(t, err)
+
+	token, err := signer.GenerateToken("user-1", map[string]any{"k": "v"})
+	require.NoError(t, err)
+	claims, err := verifier.ParseToken(token)
+	require.NoError(t, err)
+	id := claims.ID
+
+	assert.NotPanics(t, func() { _, err = verifier.Refresh(token) })
+	assert.ErrorIs(t, err, ErrSigningKeyUnavailable)
+
+	_, err = verifier.ParseToken(token)
+	assert.NoError(t, err)
+	assert.False(t, verifier.IsTokenRevoked(id))
+
+	require.NoError(t, verifier.RevokeToken(token))
+	assert.True(t, verifier.IsTokenRevoked(id))
+}

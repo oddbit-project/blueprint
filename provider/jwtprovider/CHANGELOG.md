@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 Release as v0.10.0: configurations that validated before can now fail.
 
+### Added
+
+- `VerifyOnly`: an asymmetric config with only a public key builds a provider that parses and
+  revokes tokens; `GenerateToken` and `Refresh` return `ErrSigningKeyUnavailable`. Setting a private
+  key, or an HMAC algorithm, on a verify-only config fails validation. Intended for verifying tokens
+  from a retired key during key or algorithm rotation.
+
 ### Security
 
 - `Validate()` (and so `NewProvider()`) now rejects HMAC secrets shorter than the hash output
