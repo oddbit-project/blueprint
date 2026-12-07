@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   in flight. The example now uses `context.WithTimeout(context.Background(), …)`; with core that has
   `blueprint.ShutdownContext()`, use that instead (#145).
 
+### Breaking changes
+
+- Requires Go 1.27.4 (was 1.26.5).
+
 ## [v0.11.0] - 2026-10-11
 
 Requires Blueprint core v0.15.0. Requires `provider/jwtprovider` v0.9.0, `provider/hmacprovider` v0.9.0 and `provider/htpasswd` v0.9.0.

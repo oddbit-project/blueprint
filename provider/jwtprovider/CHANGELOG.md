@@ -4,6 +4,22 @@ All notable changes to the Blueprint JWT provider will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased: v0.11.0]
+
+Requires Go 1.27.4. Tag v0.10.0 (key validation, verify-only) from the commit before this change.
+
+### Added
+
+- ML-DSA-44, ML-DSA-65 and ML-DSA-87 signing algorithms (FIPS 204, registered for JOSE by
+  RFC 9964): pure ML-DSA, empty context, hedged signing, via Go's `crypto/mldsa`. Keys are PEM
+  seed-only PKCS#8 and PKIX; keys written by OpenSSL's default (seed and expanded) format must be
+  converted with `openssl pkey -provparam ml-dsa.output_formats=seed-only`. Works with
+  `VerifyOnly`, and the key-pair and parameter-set checks apply.
+
+### Breaking changes
+
+- The module requires Go 1.27.4 (was 1.26.5).
+
 ## [Unreleased]
 
 Release as v0.10.0: configurations that validated before can now fail.

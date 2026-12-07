@@ -32,6 +32,9 @@ Key features:
 | **ES384** | ECDSA     | High     | ECDSA key pair      | **Yes**     |
 | **ES512** | ECDSA     | High     | ECDSA key pair      | **Yes**     |
 | **EdDSA** | EdDSA     | High     | Ed25519 key pair    | **Yes**     |
+| **ML-DSA-44** | ML-DSA (FIPS 204, post-quantum) | High | ML-DSA key pair (seed-only PKCS#8 + PKIX) | No |
+| **ML-DSA-65** | ML-DSA (FIPS 204, post-quantum) | High | ML-DSA key pair (seed-only PKCS#8 + PKIX) | No |
+| **ML-DSA-87** | ML-DSA (FIPS 204, post-quantum) | High | ML-DSA key pair (seed-only PKCS#8 + PKIX) | No |
 
 ## Configuration
 
@@ -190,6 +193,55 @@ MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu8...
     // Generate and parse tokens same as HMAC example...
 }
 ```
+
+### ML-DSA Algorithms (ML-DSA-44/65/87)
+
+ML-DSA (FIPS 204) is the post-quantum signature algorithm that RFC 9964 registers for JOSE. The provider
+implements pure ML-DSA with an empty context string and hedged (randomised) signing, using Go's
+`crypto/mldsa`. Keys are PEM: a seed-only PKCS#8 private key and a PKIX public key, like RSA and ECDSA.
+`VerifyOnly` works as for the other asymmetric algorithms, and `Validate()` rejects a public key of a
+different parameter set (`ErrKeyAlgorithmMismatch`) or a private key that does not match the public key
+(`ErrKeyPairMismatch`).
+
+Generate keys with OpenSSL 3.5 or later:
+
+```bash
+openssl genpkey -algorithm ML-DSA-65 -provparam ml-dsa.output_formats=seed-only -out key.pem
+openssl pkey -in key.pem -pubout -out pub.pem
+```
+
+OpenSSL's default private key format holds both the seed and the expanded key, which Go rejects with a
+message pointing at `seed-only`. Convert an existing key with
+`openssl pkey -in old.pem -provparam ml-dsa.output_formats=seed-only -out key.pem`. In Go, use
+`mldsa.GenerateKey` with `x509.MarshalPKCS8PrivateKey` and `x509.MarshalPKIXPublicKey`.
+
+```go
+config := jwtprovider.NewJWTConfig()
+config.SigningAlgorithm = jwtprovider.MLDSA65
+config.CfgPrivateKey = &secure.KeyConfig{KeyFile: "key.pem"}
+config.CfgPublicKey = &secure.KeyConfig{KeyFile: "pub.pem"}
+
+provider, err := jwtprovider.NewProvider(config)
+```
+
+Token sizes are large (measured with this provider's claims and an empty `data`):
+
+| Algorithm | Token size (chars) | Left for custom claims at `MaxTokenSize` 8192 |
+|-----------|--------------------|-----------------------------------------------|
+| ML-DSA-44 | about 3.5 K        | about 4.6 K                                   |
+| ML-DSA-65 | about 4.7 K        | about 3.4 K                                   |
+| ML-DSA-87 | about 6.5 K        | about 1.7 K                                   |
+
+ML-DSA-65 and ML-DSA-87 tokens exceed a browser cookie's ~4 KB limit, so they cannot travel in a cookie.
+
+Notes:
+
+- Go 1.27.4 or later is required.
+- `crypto/mldsa` is unavailable when built against the FIPS 140-3 Go Cryptographic Module v1.0.0; validation
+  then fails with the library's error.
+- The provider registers `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87` with golang-jwt's process-wide
+  `jwt.RegisterSigningMethod` in `init`, so an application that registers its own method under one of those
+  names replaces this one.
 
 ## Token Revocation
 
@@ -715,6 +767,10 @@ config.MaxTokenSize = 8192                   // 8KB token limit
 config.TrackUserTokens = true                // Enable session tracking
 config.MaxUserSessions = 5                   // Reasonable session limit
 ```
+
+With ML-DSA-87 a token is about 6.5 K characters, which leaves about 1.7 KB of encoded payload for custom
+claims under the 8192 default. `MaxTokenSize` is configurable per config; the default is not raised for
+every algorithm.
 
 ## JWKS (JSON Web Key Set) Support
 

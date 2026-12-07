@@ -22,6 +22,15 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 - dbx: `Changeset.Set` now rejects a string for a column whose type is a slice of a named byte type (and the
   reverse) on every Go toolchain. Built with Go 1.27, `reflect` allows that conversion and `Set` accepted it.
 
+### Breaking changes
+
+- **Go 1.27.4**: core and every provider module now require Go 1.27.4 (was 1.26.5). The next
+  release of core and of every provider requires it, and a consumer's `go get` of such a release
+  raises the consumer's own `go` line (and with it their binaries' GODEBUG defaults). The move
+  comes with `provider/jwtprovider`'s ML-DSA support (Go's `crypto/mldsa`). Each module's
+  current tag is its last release on Go 1.26; jwtprovider v0.10.0 (key validation, verify-only)
+  is released on Go 1.26 before this change.
+
 ## [v0.16.0] - 2026-10-18
 
 ### Module versions

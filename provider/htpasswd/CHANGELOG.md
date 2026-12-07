@@ -4,6 +4,12 @@ All notable changes to the Blueprint HTPasswd provider will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Breaking changes
+
+- Requires Go 1.27.4 (was 1.26.5).
+
 ## [v0.9.0] - 2026-09-27
 
 Requires Blueprint core v0.11.0.
