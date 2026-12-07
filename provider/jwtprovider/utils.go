@@ -3,6 +3,7 @@ package jwtprovider
 import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -150,4 +151,43 @@ func isReservedClaim(key string) bool {
 		"jti": true, "typ": true, "alg": true,
 	}
 	return reserved[strings.ToLower(key)]
+}
+
+// decodePrivateMLDSA parses a PEM PKCS#8 ML-DSA private key; x509's parse error is wrapped so that
+// its hint (e.g. OpenSSL's seed-only conversion) reaches the operator
+func decodePrivateMLDSA(data []byte) ([]byte, error) {
+	block, _ := pem.Decode(data)
+	if block == nil || block.Type != "PRIVATE KEY" {
+		return nil, ErrInvalidPrivateKey
+	}
+
+	key, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalidPrivateKey, err)
+	}
+
+	privKey, ok := key.(*mldsa.PrivateKey)
+	if !ok {
+		return nil, ErrInvalidPrivateKeyType
+	}
+	return x509.MarshalPKCS8PrivateKey(privKey)
+}
+
+// decodePublicMLDSA parses a PEM PKIX ML-DSA public key
+func decodePublicMLDSA(data []byte) ([]byte, error) {
+	block, _ := pem.Decode(data)
+	if block == nil || block.Type != "PUBLIC KEY" {
+		return nil, ErrInvalidPublicKey
+	}
+
+	pubInterface, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalidPublicKey, err)
+	}
+
+	pubKey, ok := pubInterface.(*mldsa.PublicKey)
+	if !ok {
+		return nil, ErrInvalidPublicKeyType
+	}
+	return x509.MarshalPKIXPublicKey(pubKey)
 }

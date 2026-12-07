@@ -165,7 +165,7 @@ func (j *jwtProvider) GenerateToken(subject string, data map[string]any) (string
 				return "", err
 			}
 		}
-	case RS256, RS384, RS512, ES256, ES384, ES512:
+	case RS256, RS384, RS512, ES256, ES384, ES512, MLDSA44, MLDSA65, MLDSA87:
 		if data, err := j.cfg.privateKey.GetBytes(); err == nil {
 			if cert, err := x509.ParsePKCS8PrivateKey(data); err == nil {
 				tokenString, err = token.SignedString(cert)
@@ -234,7 +234,7 @@ func (j *jwtProvider) ParseToken(tokenString string) (*Claims, error) {
 			switch j.cfg.SigningAlgorithm {
 			case HS256, HS384, HS512:
 				return j.cfg.signingKey.GetBytes()
-			case RS256, RS384, RS512, ES256, ES384, ES512:
+			case RS256, RS384, RS512, ES256, ES384, ES512, MLDSA44, MLDSA65, MLDSA87:
 				bytes, err := j.cfg.publicKey.GetBytes()
 				if err != nil {
 					return nil, err

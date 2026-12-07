@@ -4,6 +4,7 @@ import (
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/mldsa"
 	"crypto/rsa"
 	"crypto/x509"
 	"fmt"
@@ -30,6 +31,10 @@ const (
 	ES512 = "ES512"
 	EdDSA = "EdDSA"
 
+	MLDSA44 = "ML-DSA-44"
+	MLDSA65 = "ML-DSA-65"
+	MLDSA87 = "ML-DSA-87"
+
 	ErrSigningKeyRequired    = utils.Error("signing key is required")
 	ErrPrivateKeyRequired    = utils.Error("private key is required")
 	ErrPublicKeyRequired     = utils.Error("public key is required")
@@ -54,9 +59,9 @@ const MinRSAKeyBits = 2048
 // JWTConfig holds configuration for JWT tokens
 type JWTConfig struct {
 	CfgSigningKey     *secure.DefaultCredentialConfig `json:"signingKey,omitempty"`   // SigningKey is the key used to sign JWT tokens
-	CfgPrivateKey     *secure.KeyConfig               `json:"privateKey,omitempty"`   // PKCS#8 private key for asymmetric algorithms (RSA, ECDSA, EdDSA)
-	CfgPublicKey      *secure.KeyConfig               `json:"publicKey,omitempty"`    // PEM PKIX public key for asymmetric algorithms (RSA, ECDSA, EdDSA)
-	SigningAlgorithm  string                          `json:"signingAlgorithm"`       // SigningAlgorithm: HS256/HS384/HS512, RS256/RS384/RS512, ES256/ES384/ES512, EdDSA
+	CfgPrivateKey     *secure.KeyConfig               `json:"privateKey,omitempty"`   // PKCS#8 private key for asymmetric algorithms (RSA, ECDSA, EdDSA, ML-DSA)
+	CfgPublicKey      *secure.KeyConfig               `json:"publicKey,omitempty"`    // PEM PKIX public key for asymmetric algorithms (RSA, ECDSA, EdDSA, ML-DSA)
+	SigningAlgorithm  string                          `json:"signingAlgorithm"`       // SigningAlgorithm: HS256/HS384/HS512, RS256/RS384/RS512, ES256/ES384/ES512, EdDSA, ML-DSA-44/ML-DSA-65/ML-DSA-87
 	ExpirationSeconds int                             `json:"expirationSeconds"`      // ExpirationSeconds
 	Issuer            string                          `json:"issuer"`                 // Issuer is the issuer of the token
 	Audience          string                          `json:"audience"`               // Audience is the audience of the token
@@ -182,6 +187,62 @@ func (c *JWTConfig) requireRSA() error {
 		}
 		// process cert
 		key, err := decodePublicRSA([]byte(data))
+		if err != nil {
+			return err
+		}
+		c.publicKey, err = secure.NewCredential(key, secure.RandomKey32(), false)
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// requireMLDSA prepares internal public and private ML-DSA key
+func (c *JWTConfig) requireMLDSA() error {
+	// private key
+	if c.CfgPrivateKey == nil && c.privateKey == nil {
+		return ErrPrivateKeyRequired
+	}
+
+	// if CfgPrivateKey is set, override privateKey
+	if c.CfgPrivateKey != nil {
+		if c.CfgPrivateKey.IsEmpty() {
+			return ErrPrivateKeyRequired
+		}
+
+		data, err := c.CfgPrivateKey.Fetch()
+		if err != nil {
+			return err
+		}
+		key, err := decodePrivateMLDSA([]byte(data))
+		if err != nil {
+			return err
+		}
+		c.privateKey, err = secure.NewCredential(key, secure.RandomKey32(), false)
+		if err != nil {
+			return err
+		}
+	}
+
+	// public key
+	if c.CfgPublicKey == nil && c.publicKey == nil {
+		return ErrPublicKeyRequired
+	}
+
+	// if CfgPublicKey is set, override publicKey
+	if c.CfgPublicKey != nil {
+		if c.CfgPublicKey.IsEmpty() {
+			return ErrPublicKeyRequired
+		}
+
+		data, err := c.CfgPublicKey.Fetch()
+		if err != nil {
+			return err
+		}
+		// process cert
+		key, err := decodePublicMLDSA([]byte(data))
 		if err != nil {
 			return err
 		}
@@ -409,6 +470,16 @@ func (c *JWTConfig) Validate() error {
 		} else if err := c.requireEdDSA(); err != nil {
 			return err
 		}
+
+	case MLDSA44, MLDSA65, MLDSA87:
+		// ML-DSA algorithms require private key for signing, public key for verification
+		if c.VerifyOnly {
+			if err := c.requirePublicKeyOnly(decodePublicMLDSA); err != nil {
+				return err
+			}
+		} else if err := c.requireMLDSA(); err != nil {
+			return err
+		}
 	default:
 		return ErrInvalidSigningAlgorithm
 	}
@@ -471,6 +542,19 @@ func (c *JWTConfig) checkKeyMaterial() error {
 		want := map[string]string{ES256: "P-256", ES384: "P-384", ES512: "P-521"}[c.SigningAlgorithm]
 		if got := ecPub.Curve.Params().Name; got != want {
 			return fmt.Errorf("%w: %s requires curve %s, got %s", ErrKeyAlgorithmMismatch, c.SigningAlgorithm, want, got)
+		}
+	case MLDSA44, MLDSA65, MLDSA87:
+		pub, err := c.checkKeyPair()
+		if err != nil {
+			return err
+		}
+		mlPub, ok := pub.(*mldsa.PublicKey)
+		if !ok {
+			return ErrInvalidPublicKeyType
+		}
+		want := map[string]mldsa.Parameters{MLDSA44: mldsa.MLDSA44(), MLDSA65: mldsa.MLDSA65(), MLDSA87: mldsa.MLDSA87()}[c.SigningAlgorithm]
+		if mlPub.Parameters() != want {
+			return fmt.Errorf("%w: %s requires an %s key", ErrKeyAlgorithmMismatch, c.SigningAlgorithm, c.SigningAlgorithm)
 		}
 	case EdDSA:
 		if c.privateKey == nil {
