@@ -17,6 +17,11 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+### Fixed
+
+- dbx: `Changeset.Set` now rejects a string for a column whose type is a slice of a named byte type (and the
+  reverse) on every Go toolchain. Built with Go 1.27, `reflect` allows that conversion and `Set` accepted it.
+
 ## [v0.16.0] - 2026-10-18
 
 ### Module versions

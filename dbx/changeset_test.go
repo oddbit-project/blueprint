@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"math"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -21,9 +22,13 @@ import (
 
 type csStatus string
 
-// csByte is a named byte type: reflect cannot convert a string to or from
-// a slice of it.
+// csByte is a named byte type. dbx refuses to convert a string to or from a
+// slice of it, on every Go toolchain (reflect allows it from Go 1.27).
 type csByte byte
+
+type csBlob []byte // named slice of unnamed bytes, like json.RawMessage
+
+type csBytes []csByte // named slice of a named byte type
 
 type CsBase struct {
 	ID int64 `db:"id,auto"`
@@ -222,6 +227,36 @@ func TestChangesetSetAccepts(t *testing.T) {
 			require.Contains(t, got, tt.col)
 			assert.Equal(t, tt.want, got[tt.col])
 			assert.IsType(t, tt.want, got[tt.col])
+		})
+	}
+}
+
+func TestFitValueStringBytes(t *testing.T) {
+	tests := []struct {
+		name   string
+		value  any
+		ft     reflect.Type
+		want   any
+		wantOK bool
+	}{
+		{"string into []byte", "ab", reflect.TypeFor[[]byte](), []byte("ab"), true},
+		{"[]byte into string", []byte("ab"), reflect.TypeFor[string](), "ab", true},
+		{"string into named slice of bytes", "ab", reflect.TypeFor[csBlob](), csBlob("ab"), true},
+		{"named slice of bytes into string", csBlob("ab"), reflect.TypeFor[string](), "ab", true},
+		{"string into named string", "ab", reflect.TypeFor[csStatus](), csStatus("ab"), true},
+		{"string into slice of named byte", "ab", reflect.TypeFor[[]csByte](), nil, false},
+		{"slice of named byte into string", []csByte("ab"), reflect.TypeFor[string](), nil, false},
+		{"string into named slice of named byte", "ab", reflect.TypeFor[csBytes](), nil, false},
+		{"named slice of named byte into string", csBytes("ab"), reflect.TypeFor[string](), nil, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := fitValue(tt.value, tt.ft)
+			require.Equal(t, tt.wantOK, ok)
+			if tt.wantOK {
+				assert.Equal(t, tt.want, got)
+				assert.IsType(t, tt.want, got)
+			}
 		})
 	}
 }
