@@ -8,7 +8,7 @@ The JWT provider offers a complete solution for managing JWT tokens in Go applic
 
 Key features:
 
-- Multiple signing algorithms (HMAC, RSA, ECDSA, EdDSA)
+- Multiple signing algorithms (HMAC, RSA, ECDSA, EdDSA, ML-DSA)
 - Token revocation system with pluggable backends
 - **User token tracking and session management**
 - **Configurable concurrent session limits**
@@ -54,6 +54,7 @@ type JWTConfig struct {
 	RequireIssuer     bool                            `json:"requireIssuer"`            // Enforce issuer validation
 	RequireAudience   bool                            `json:"requireAudience"`          // Enforce audience validation
 	AllowWeakKeys     bool                            `json:"allowWeakKeys"`            // Skip the HMAC and RSA minimum key sizes (default false, not recommended)
+	VerifyOnly        bool                            `json:"verifyOnly"`               // Public key only: ParseToken works, GenerateToken and Refresh return ErrSigningKeyUnavailable
     
     // User Token Tracking
 	TrackUserTokens   bool                            `json:"trackUserTokens"`          // Enable user token tracking
@@ -195,6 +196,8 @@ MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu8...
 ```
 
 ### ML-DSA Algorithms (ML-DSA-44/65/87)
+
+ML-DSA requires jwtprovider v0.11.0 or later, which requires Go 1.27.4.
 
 ML-DSA (FIPS 204) is the post-quantum signature algorithm that RFC 9964 registers for JOSE. The provider
 implements pure ML-DSA with an empty context string and hedged (randomised) signing, using Go's
@@ -627,7 +630,6 @@ if errors.Is(err, jwtprovider.ErrWeakKey) {
 package main
 
 import (
-    "encoding/hex"
     "github.com/gin-gonic/gin"
     "github.com/oddbit-project/blueprint/log"
     "github.com/oddbit-project/blueprint/provider/httpserver"
@@ -851,6 +853,7 @@ curve checks still apply. Nothing enforces the following, so check it yourself:
 package main
 
 import (
+    "encoding/hex"
     "github.com/gin-gonic/gin"
     "github.com/oddbit-project/blueprint/log"
     "github.com/oddbit-project/blueprint/provider/httpserver"

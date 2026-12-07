@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased: v0.11.0]
 
-Requires Go 1.27.4. Tag v0.10.0 (key validation, verify-only) from the commit before this change.
+Requires Go 1.27.4. Tag v0.10.0 (key validation, verify-only) from commit 9aaa60e (the last commit before the Go 1.27.4 move, on Go 1.26.5).
 
 ### Added
 
@@ -20,7 +20,7 @@ Requires Go 1.27.4. Tag v0.10.0 (key validation, verify-only) from the commit be
 
 - The module requires Go 1.27.4 (was 1.26.5).
 
-## [Unreleased]
+## [Unreleased: v0.10.0]
 
 Release as v0.10.0: configurations that validated before can now fail.
 
@@ -31,7 +31,7 @@ Release as v0.10.0: configurations that validated before can now fail.
   key, or an HMAC algorithm, on a verify-only config fails validation. Intended for verifying tokens
   from a retired key during key or algorithm rotation.
 
-### Security
+### Breaking changes
 
 - `Validate()` (and so `NewProvider()`) now rejects HMAC secrets shorter than the hash output
   (32/48/64 bytes for HS256/HS384/HS512, RFC 7518 §3.2) and RSA keys under 2048 bits (RFC 7518
