@@ -1,8 +1,12 @@
 package jwtprovider
 
 import (
+	"crypto"
 	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/rsa"
 	"crypto/x509"
+	"fmt"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/oddbit-project/blueprint/crypt/secure"
 	"github.com/oddbit-project/blueprint/utils"
@@ -35,7 +39,13 @@ const (
 	ErrInvalidPublicKeyType  = utils.Error("invalid public key type")
 	ErrInvalidDuration       = utils.Error("invalid expirationSeconds value")
 	ErrInvalidMaxTokenSize   = utils.Error("invalid maxTokenSize")
+	ErrWeakKey               = utils.Error("key is shorter than the minimum for the signing algorithm")
+	ErrKeyAlgorithmMismatch  = utils.Error("key does not match the signing algorithm")
+	ErrKeyPairMismatch       = utils.Error("private key does not match public key")
 )
+
+// MinRSAKeyBits is the minimum RSA modulus size accepted unless AllowWeakKeys is set
+const MinRSAKeyBits = 2048
 
 // JWTConfig holds configuration for JWT tokens
 type JWTConfig struct {
@@ -51,6 +61,7 @@ type JWTConfig struct {
 	// Enhanced validation flags
 	RequireIssuer   bool `json:"requireIssuer"`   // Mandatory issuer validation
 	RequireAudience bool `json:"requireAudience"` // Mandatory audience validation
+	AllowWeakKeys   bool `json:"allowWeakKeys"`   // Skip the HMAC and RSA minimum key sizes (not recommended)
 
 	// User token tracking
 	TrackUserTokens bool `json:"trackUserTokens"`           // Enable user token tracking
@@ -352,6 +363,10 @@ func (c *JWTConfig) Validate() error {
 		return ErrInvalidSigningAlgorithm
 	}
 
+	if err := c.checkKeyMaterial(); err != nil {
+		return err
+	}
+
 	if c.MaxTokenSize < 0 {
 		return ErrInvalidMaxTokenSize
 	}
@@ -365,4 +380,95 @@ func (c *JWTConfig) Validate() error {
 	c.validated = true
 
 	return nil
+}
+
+// checkKeyMaterial enforces key size minimums, curve match and private/public pair consistency
+func (c *JWTConfig) checkKeyMaterial() error {
+	switch c.SigningAlgorithm {
+	case HS256, HS384, HS512:
+		if c.AllowWeakKeys {
+			return nil
+		}
+		key, err := c.signingKey.GetBytes()
+		if err != nil {
+			return err
+		}
+		min := map[string]int{HS256: 32, HS384: 48, HS512: 64}[c.SigningAlgorithm]
+		if len(key) < min {
+			return fmt.Errorf("%w: %s requires at least %d bytes, got %d", ErrWeakKey, c.SigningAlgorithm, min, len(key))
+		}
+	case RS256, RS384, RS512:
+		pub, err := c.checkKeyPair()
+		if err != nil {
+			return err
+		}
+		rsaPub, ok := pub.(*rsa.PublicKey)
+		if !ok {
+			return ErrInvalidPublicKeyType
+		}
+		if !c.AllowWeakKeys && rsaPub.N.BitLen() < MinRSAKeyBits {
+			return fmt.Errorf("%w: %s requires at least %d bits, got %d", ErrWeakKey, c.SigningAlgorithm, MinRSAKeyBits, rsaPub.N.BitLen())
+		}
+	case ES256, ES384, ES512:
+		pub, err := c.checkKeyPair()
+		if err != nil {
+			return err
+		}
+		ecPub, ok := pub.(*ecdsa.PublicKey)
+		if !ok {
+			return ErrInvalidPublicKeyType
+		}
+		want := map[string]string{ES256: "P-256", ES384: "P-384", ES512: "P-521"}[c.SigningAlgorithm]
+		if got := ecPub.Curve.Params().Name; got != want {
+			return fmt.Errorf("%w: %s requires curve %s, got %s", ErrKeyAlgorithmMismatch, c.SigningAlgorithm, want, got)
+		}
+	case EdDSA:
+		priv, err := c.privateKey.GetBytes()
+		if err != nil {
+			return err
+		}
+		pub, err := c.publicKey.GetBytes()
+		if err != nil {
+			return err
+		}
+		if len(priv) != ed25519.PrivateKeySize {
+			return ErrInvalidPrivateKey
+		}
+		if !ed25519.PrivateKey(priv).Public().(ed25519.PublicKey).Equal(ed25519.PublicKey(pub)) {
+			return ErrKeyPairMismatch
+		}
+	}
+	return nil
+}
+
+// checkKeyPair verifies the RSA/ECDSA private key belongs to the public key and returns the public key
+func (c *JWTConfig) checkKeyPair() (crypto.PublicKey, error) {
+	privDER, err := c.privateKey.GetBytes()
+	if err != nil {
+		return nil, err
+	}
+	pubDER, err := c.publicKey.GetBytes()
+	if err != nil {
+		return nil, err
+	}
+	privKey, err := x509.ParsePKCS8PrivateKey(privDER)
+	if err != nil {
+		return nil, ErrInvalidPrivateKey
+	}
+	pub, err := x509.ParsePKIXPublicKey(pubDER)
+	if err != nil {
+		return nil, ErrInvalidPublicKey
+	}
+	signer, ok := privKey.(crypto.Signer)
+	if !ok {
+		return nil, ErrInvalidPrivateKeyType
+	}
+	eq, ok := signer.Public().(interface{ Equal(crypto.PublicKey) bool })
+	if !ok {
+		return nil, ErrInvalidPublicKeyType
+	}
+	if !eq.Equal(pub) {
+		return nil, ErrKeyPairMismatch
+	}
+	return pub, nil
 }

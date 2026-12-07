@@ -4,6 +4,21 @@ All notable changes to the Blueprint JWT provider will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+Release as v0.10.0: configurations that validated before can now fail.
+
+### Security
+
+- `Validate()` (and so `NewProvider()`) now rejects HMAC secrets shorter than the hash output
+  (32/48/64 bytes for HS256/HS384/HS512, RFC 7518 §3.2) and RSA keys under 2048 bits (RFC 7518
+  §3.3) with `ErrWeakKey`. Set `AllowWeakKeys` to accept them during a migration; it skips only
+  these two size checks.
+- `Validate()` now rejects an ECDSA key whose curve does not match the algorithm
+  (`ErrKeyAlgorithmMismatch`) and a private key that does not match the configured public key
+  (`ErrKeyPairMismatch`), for RSA, ECDSA and EdDSA. Both used to build a provider that failed at the
+  first `GenerateToken` or on every verification.
+
 ## [v0.9.0] - 2026-09-27
 
 Requires Blueprint core v0.11.0.

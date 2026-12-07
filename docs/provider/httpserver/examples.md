@@ -108,7 +108,7 @@ func setupJWTProvider() jwtprovider.JWTParser {
     config := jwtprovider.NewJWTConfig()
     config.SigningAlgorithm = jwtprovider.HS256
     config.CfgSigningKey = &secure.DefaultCredentialConfig{
-        Password: "your-jwt-secret-key-here",
+        Password: "your-jwt-secret-key-of-at-least-32-bytes",
     }
     config.Issuer = "rest-api"
     config.Audience = "api-users"

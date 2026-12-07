@@ -9,6 +9,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,10 +19,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+var (
+	testHS256Secret = strings.Repeat("s", 32)
+	testHS384Secret = strings.Repeat("s", 48)
+	testHS512Secret = strings.Repeat("s", 64)
+)
+
 // Test helper functions
 
 func generateRSAKeyPair(t *testing.T) (privateKeyPEM, publicKeyPEM []byte) {
-	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	return generateRSAKeyPairBits(t, 2048)
+}
+
+func generateRSAKeyPairBits(t *testing.T, bits int) (privateKeyPEM, publicKeyPEM []byte) {
+	privateKey, err := rsa.GenerateKey(rand.Reader, bits)
 	require.NoError(t, err)
 
 	// Encode private key
@@ -131,7 +142,7 @@ func TestWithRevocationManager(t *testing.T) {
 	
 	cfg := NewJWTConfig()
 	cfg.SigningAlgorithm = HS256
-	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret-key-for-signing-jwt"}
+	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 	
 	provider, err := NewProvider(cfg, WithRevocationManager(revManager))
 	require.NoError(t, err)
@@ -154,7 +165,7 @@ func TestNewProvider(t *testing.T) {
 			setupCfg: func() *JWTConfig {
 				cfg := NewJWTConfig()
 				cfg.SigningAlgorithm = HS256
-				cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret-key-for-signing-jwt"}
+				cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 				return cfg
 			},
 			wantErr: false,
@@ -221,7 +232,7 @@ func TestGenerateAndParseToken_AllAlgorithms(t *testing.T) {
 			setupCfg: func() *JWTConfig {
 				cfg := NewJWTConfig()
 				cfg.SigningAlgorithm = HS256
-				cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret-key-for-hs256-signing"}
+				cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 				return cfg
 			},
 		},
@@ -231,7 +242,7 @@ func TestGenerateAndParseToken_AllAlgorithms(t *testing.T) {
 			setupCfg: func() *JWTConfig {
 				cfg := NewJWTConfig()
 				cfg.SigningAlgorithm = HS384
-				cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret-key-for-hs384-signing"}
+				cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS384Secret}
 				return cfg
 			},
 		},
@@ -241,7 +252,7 @@ func TestGenerateAndParseToken_AllAlgorithms(t *testing.T) {
 			setupCfg: func() *JWTConfig {
 				cfg := NewJWTConfig()
 				cfg.SigningAlgorithm = HS512
-				cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret-key-for-hs512-signing"}
+				cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS512Secret}
 				return cfg
 			},
 		},
@@ -481,7 +492,7 @@ func TestParseToken_ErrorCases(t *testing.T) {
 	// Setup a valid provider for generating test tokens
 	cfg := NewJWTConfig()
 	cfg.SigningAlgorithm = HS256
-	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret"}
+	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 	validProvider, err := NewProvider(cfg)
 	require.NoError(t, err)
 
@@ -492,7 +503,7 @@ func TestParseToken_ErrorCases(t *testing.T) {
 	// Generate expired token
 	expiredCfg := NewJWTConfig()
 	expiredCfg.SigningAlgorithm = HS256
-	expiredCfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret"}
+	expiredCfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 	expiredCfg.ExpirationSeconds = 1
 	expiredProvider, err := NewProvider(expiredCfg)
 	require.NoError(t, err)
@@ -591,7 +602,7 @@ func TestParseToken_ErrorCases(t *testing.T) {
 func TestValidateMandatoryClaims(t *testing.T) {
 	cfg := NewJWTConfig()
 	cfg.SigningAlgorithm = HS256
-	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret"}
+	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 	cfg.Issuer = "test-issuer"
 	cfg.Audience = "test-audience"
 	cfg.RequireIssuer = true
@@ -691,7 +702,7 @@ func TestValidateMandatoryClaims(t *testing.T) {
 func TestValidateMandatoryClaims_Optional(t *testing.T) {
 	cfg := NewJWTConfig()
 	cfg.SigningAlgorithm = HS256
-	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret"}
+	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 	cfg.Issuer = "test-issuer"
 	cfg.Audience = "test-audience"
 	cfg.RequireIssuer = false
@@ -718,7 +729,7 @@ func TestRefresh(t *testing.T) {
 	
 	cfg := NewJWTConfig()
 	cfg.SigningAlgorithm = HS256
-	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret"}
+	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 	
 	provider, err := NewProvider(cfg, WithRevocationManager(revManager))
 	require.NoError(t, err)
@@ -802,7 +813,7 @@ func TestRevocation(t *testing.T) {
 	
 	cfg := NewJWTConfig()
 	cfg.SigningAlgorithm = HS256
-	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret"}
+	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 	
 	provider, err := NewProvider(cfg, WithRevocationManager(revManager))
 	require.NoError(t, err)
@@ -839,7 +850,7 @@ func TestRevokeTokenByID(t *testing.T) {
 	
 	cfg := NewJWTConfig()
 	cfg.SigningAlgorithm = HS256
-	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret"}
+	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 	
 	provider, err := NewProvider(cfg, WithRevocationManager(revManager))
 	require.NoError(t, err)
@@ -859,7 +870,7 @@ func TestRevokeTokenByID(t *testing.T) {
 func TestRevocation_NoManager(t *testing.T) {
 	cfg := NewJWTConfig()
 	cfg.SigningAlgorithm = HS256
-	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret"}
+	cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 	
 	provider, err := NewProvider(cfg)
 	require.NoError(t, err)
@@ -887,7 +898,7 @@ func TestKeyConfigurations(t *testing.T) {
 	t.Run("KeyID header", func(t *testing.T) {
 		cfg := NewJWTConfig()
 		cfg.SigningAlgorithm = HS256
-		cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret"}
+		cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 		cfg.KeyID = "test-key-id"
 		
 		provider, err := NewProvider(cfg)
@@ -906,7 +917,7 @@ func TestKeyConfigurations(t *testing.T) {
 	t.Run("No KeyID", func(t *testing.T) {
 		cfg := NewJWTConfig()
 		cfg.SigningAlgorithm = HS256
-		cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret"}
+		cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 		cfg.KeyID = ""
 		
 		provider, err := NewProvider(cfg)
@@ -929,7 +940,7 @@ func TestEdgeCases(t *testing.T) {
 	t.Run("nil custom data", func(t *testing.T) {
 		cfg := NewJWTConfig()
 		cfg.SigningAlgorithm = HS256
-		cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret"}
+		cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 		
 		provider, err := NewProvider(cfg)
 		require.NoError(t, err)
@@ -951,7 +962,7 @@ func TestEdgeCases(t *testing.T) {
 		
 		cfg := NewJWTConfig()
 		cfg.SigningAlgorithm = HS256
-		cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret"}
+		cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 		
 		provider, err := NewProvider(cfg, WithRevocationManager(revManager))
 		require.NoError(t, err)
@@ -970,7 +981,7 @@ func TestEdgeCases(t *testing.T) {
 		
 		cfg := NewJWTConfig()
 		cfg.SigningAlgorithm = HS256
-		cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: "test-secret"}
+		cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
 		cfg.ExpirationSeconds = 3600
 		
 		provider, err := NewProvider(cfg, WithRevocationManager(revManager))

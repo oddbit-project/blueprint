@@ -50,6 +50,7 @@ type JWTConfig struct {
 	MaxTokenSize      int                             `json:"maxTokenSize,omitempty"`   // Maximum token size (bytes)
 	RequireIssuer     bool                            `json:"requireIssuer"`            // Enforce issuer validation
 	RequireAudience   bool                            `json:"requireAudience"`          // Enforce audience validation
+	AllowWeakKeys     bool                            `json:"allowWeakKeys"`            // Skip the HMAC and RSA minimum key sizes (default false, not recommended)
     
     // User Token Tracking
 	TrackUserTokens   bool                            `json:"trackUserTokens"`          // Enable user token tracking
@@ -67,6 +68,10 @@ const (
 )
 ```
 
+`Validate()` (and so `NewProvider()`) enforces minimum key sizes: HMAC secrets of at least 32/48/64 bytes
+for HS256/HS384/HS512 and RSA keys of at least `MinRSAKeyBits` (2048) bits. `AllowWeakKeys` (default `false`)
+skips only these two size checks.
+
 ## Basic Usage
 
 ### HMAC Algorithms (HS256/HS384/HS512)
@@ -75,6 +80,7 @@ const (
 package main
 
 import (
+    "encoding/hex"
     "fmt"
     "log"
     "github.com/oddbit-project/blueprint/provider/jwtprovider"
@@ -98,7 +104,7 @@ func main() {
     }
     
 	config.CfgSigningKey = &secure.DefaultCredentialConfig{
-        Password: string(signingKey),
+        Password: hex.EncodeToString(signingKey),
     }
 
     // Create JWT provider
@@ -548,6 +554,15 @@ if err != nil {
 }
 ```
 
+The key errors `ErrWeakKey`, `ErrKeyAlgorithmMismatch` and `ErrKeyPairMismatch` come from `NewProvider`/`Validate`, not from `GenerateToken`. `ErrWeakKey` and `ErrKeyAlgorithmMismatch` are returned wrapped, so match them with `errors.Is`, not a `switch err`:
+
+```go
+provider, err := jwtprovider.NewProvider(config)
+if errors.Is(err, jwtprovider.ErrWeakKey) {
+	log.Fatal("signing key is too short for the configured algorithm")
+}
+```
+
 ## Integration with HTTP Server
 
 ### Middleware Integration
@@ -556,6 +571,7 @@ if err != nil {
 package main
 
 import (
+    "encoding/hex"
     "github.com/gin-gonic/gin"
     "github.com/oddbit-project/blueprint/log"
     "github.com/oddbit-project/blueprint/provider/httpserver"
@@ -663,7 +679,7 @@ func loginHandler(provider jwtprovider.JWTProvider) gin.HandlerFunc {
 
 ### Key Management
 
-1. **Use strong keys**: Minimum 256 bits for HMAC, 2048 bits for RSA
+1. **Use strong keys**: The minimums are enforced: 32/48/64 bytes for HS256/HS384/HS512 and 2048 bits for RSA, otherwise `ErrWeakKey` is returned. An ECDSA key on the wrong curve for the algorithm returns `ErrKeyAlgorithmMismatch`, and a private key that does not belong to the public key returns `ErrKeyPairMismatch`. The HMAC minimum counts bytes of the stored secret, not entropy. Inline and file secrets are whitespace-trimmed before counting; env-var secrets are not. `AllowWeakKeys` skips only the HMAC and RSA size minimums, and cannot take RSA below the 1024-bit floor Go's `crypto/rsa` itself enforces.
 2. **Secure storage**: Use Blueprint's secure credential system
 3. **Key rotation**: Implement regular key rotation
 4. **Separate keys**: Use different keys for different environments
@@ -769,7 +785,7 @@ func main() {
         os.Exit(1)
     }
     
-	config.CfgSigningKey = &secure.DefaultCredentialConfig{Password: string(signingKey)}
+	config.CfgSigningKey = &secure.DefaultCredentialConfig{Password: hex.EncodeToString(signingKey)}
 
     // Create provider with revocation
 	revocationBackend := jwtprovider.NewMemoryRevocationBackend()
