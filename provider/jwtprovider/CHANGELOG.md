@@ -26,6 +26,10 @@ Release as v0.10.0: configurations that validated before can now fail.
   (`ErrKeyPairMismatch`), for RSA, ECDSA and EdDSA. Both used to build a provider that failed at the
   first `GenerateToken` or on every verification.
 
+### Fixed
+
+- `Refresh` no longer panics on a token generated with nil or empty data; it now revokes the old token and returns a rotated one as for any other.
+
 ## [v0.9.0] - 2026-09-27
 
 Requires Blueprint core v0.11.0.

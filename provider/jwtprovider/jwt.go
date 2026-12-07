@@ -329,6 +329,9 @@ func (j *jwtProvider) Refresh(tokenString string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if claims.Data == nil {
+		claims.Data = make(map[string]any, 2)
+	}
 
 	// Add rotation metadata to ensure token uniqueness and track rotations
 	claims.Data["_rotated_at"] = time.Now().UnixNano()

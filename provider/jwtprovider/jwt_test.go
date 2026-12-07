@@ -769,6 +769,36 @@ func TestRefresh(t *testing.T) {
 	assert.Equal(t, float64(2), secondClaims.Data["_rotation_count"])
 }
 
+func TestRefresh_NilData(t *testing.T) {
+	for name, data := range map[string]map[string]any{"nil": nil, "empty": {}} {
+		t.Run(name, func(t *testing.T) {
+			backend := NewMemoryRevocationBackend()
+			revManager := NewRevocationManager(backend)
+			cfg := NewJWTConfig()
+			cfg.SigningAlgorithm = HS256
+			cfg.CfgSigningKey = &secure.DefaultCredentialConfig{Password: testHS256Secret}
+			provider, err := NewProvider(cfg, WithRevocationManager(revManager))
+			require.NoError(t, err)
+
+			initial, err := provider.GenerateToken("test-user", data)
+			require.NoError(t, err)
+
+			var refreshed string
+			require.NotPanics(t, func() { refreshed, err = provider.Refresh(initial) })
+			require.NoError(t, err)
+
+			claims, err := provider.ParseToken(refreshed)
+			require.NoError(t, err)
+			assert.Equal(t, "test-user", claims.Subject)
+			assert.Equal(t, float64(1), claims.Data["_rotation_count"])
+			assert.NotNil(t, claims.Data["_rotated_at"])
+
+			_, err = provider.ParseToken(initial)
+			assert.ErrorIs(t, err, ErrTokenAlreadyRevoked)
+		})
+	}
+}
+
 // Test getRotationCount helper
 func TestGetRotationCount(t *testing.T) {
 	tests := []struct {
