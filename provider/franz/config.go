@@ -8,6 +8,7 @@ import (
 
 	"github.com/oddbit-project/blueprint/crypt/secure"
 	tlsProvider "github.com/oddbit-project/blueprint/provider/tls"
+	"github.com/oddbit-project/blueprint/types/duration"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"github.com/twmb/franz-go/pkg/sasl"
 	"github.com/twmb/franz-go/pkg/sasl/aws"
@@ -197,6 +198,15 @@ type ProducerConfig struct {
 	Idempotent      bool   `json:"idempotent"`      // Enable idempotent producer
 	TransactionalID string `json:"transactionalId"` // For transactional producer
 
+	// Delivery bounds; 0 keeps franz-go's default. With Idempotent, franz-go enforces
+	// RecordDeliveryTimeout and RecordRetries only when failing the record cannot
+	// break sequence numbers, so a record already sent and not answered can outlive both.
+	// A record that hits a bound fails every record buffered for its partition; the timeout
+	// counts Linger.
+	RecordDeliveryTimeout duration.Seconds `json:"recordDeliveryTimeout"` // Max time a record may wait for delivery (default: unbounded)
+	RecordRetries         int              `json:"recordRetries"`         // Max tries per record, failed metadata loads included (default: unbounded)
+	ProduceRequestTimeout duration.Seconds `json:"produceRequestTimeout"` // Time the broker may take to answer a produce request (default: 10s)
+
 	// Compression
 	Compression string `json:"compression"` // none, gzip, snappy, lz4, zstd
 }
@@ -282,6 +292,16 @@ func (c *ProducerConfig) buildOpts() ([]kgo.Opt, error) {
 		opts = append(opts, kgo.MaxProduceRequestsInflightPerBroker(1))
 	} else {
 		opts = append(opts, kgo.DisableIdempotentWrite())
+	}
+
+	if c.RecordDeliveryTimeout > 0 {
+		opts = append(opts, kgo.RecordDeliveryTimeout(c.RecordDeliveryTimeout.Std()))
+	}
+	if c.RecordRetries > 0 {
+		opts = append(opts, kgo.RecordRetries(c.RecordRetries))
+	}
+	if c.ProduceRequestTimeout > 0 {
+		opts = append(opts, kgo.ProduceRequestTimeout(c.ProduceRequestTimeout.Std()))
 	}
 
 	// Transactional producer
