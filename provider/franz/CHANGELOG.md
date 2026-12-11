@@ -10,6 +10,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Requires Go 1.27.5 (was 1.26.5), whose standard library fixes CVE-2026-97044, CVE-2026-97047,
   CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053.
+- franz-go v1.22.4 (was v1.18.1) treats a deleted and recreated topic as a hard failure on brokers that
+  report topic IDs (Kafka 2.8+): buffered records fail with `UNKNOWN_TOPIC_ID`, fetches for it stop, and
+  its old offsets cannot be committed. Restart the producer or consumer after recreating a topic.
 
 ### Added
 
@@ -22,6 +25,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   partition, and the timeout counts `linger`. With
   `idempotent`, the record bounds apply only when failing the record is safe, so a record already sent
   and not answered can still outlive them (#147).
+
+### Changed
+
+- franz-go upgraded to v1.22.4 and kadm to v1.20.1 (were v1.18.1 and v1.15.0). Notable for this provider:
+  - an idempotent producer no longer risks acking a record it never wrote when a context,
+    `recordDeliveryTimeout` or `recordRetries` fails a batch the broker had already appended;
+  - `kgo.ErrRecordTimeout` now wraps the last error seen while waiting for metadata, so `errors.Is` also
+    matches the cause (for example a dial error);
+  - committing a transaction resends `EndTxn` until the broker answers or the context ends, instead of
+    giving up after 30s;
+  - a fetched batch that would decompress to more than 1 GiB stops its partition with an
+    `kgo.ErrDecompressTooLarge` error instead of being decoded.
+
+  `startOffset` keeps its meaning: `ConsumeResetOffset` still sets the start offset too.
 
 ## [v0.11.0] - 2026-10-11
 
