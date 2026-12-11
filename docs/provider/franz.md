@@ -51,6 +51,8 @@ type ProducerConfig struct {
     RecordRetries         int              // Max tries per record, failed metadata loads included (default: unbounded)
     ProduceRequestTimeout duration.Seconds // Time the broker may take to answer a produce request (default: 10s)
 
+    AllowIdempotentProduceCancellation bool // Let the bounds fail sent, unanswered idempotent records; needs Idempotent (default: false)
+
     // Compression
     Compression string // none, gzip, snappy, lz4, zstd
 }
@@ -63,6 +65,13 @@ make the record fail on its own with franz-go's error (`kgo.ErrRecordTimeout` fo
 record buffered for the same partition with it, and the timeout counts time spent lingering, so add
 `Linger` to it. With `Idempotent`, franz-go enforces the two record bounds only when failing the record
 cannot break sequence numbers: a record already sent and not answered can outlive both.
+With `AllowIdempotentProduceCancellation` (which only has an effect with `Idempotent`), the two bounds can
+also fail such a record, once its produce request is answered or times out after `ProduceRequestTimeout`,
+and the context of the first record in a request can cancel that request. The wait is then roughly the
+longer of `RecordDeliveryTimeout` and `ProduceRequestTimeout`, not `RecordDeliveryTimeout` alone. This
+costs idempotency's duplicate protection: the broker may already have written a record failed this way, so
+producing it again can store it twice. It cannot be combined with `TransactionalID`
+(`ErrIdempotentCancellationWithTransaction`).
 
 ### Creating a Producer
 
