@@ -632,9 +632,13 @@ for _, broker := range brokers {
 
 | kafka                   | franz                              |
 |-------------------------|------------------------------------|
-| Milliseconds (uint)     | `time.Duration`                    |
+| Milliseconds (uint)     | `time.Duration`, or whole seconds (`int`) in the `...Seconds` fields |
 | `BatchTimeout: 1000`    | `Linger: time.Second`              |
 | `SessionTimeout: 30000` | `SessionTimeout: 30 * time.Second` |
+| `WriteTimeout: 10000`   | `ProduceRequestTimeoutSeconds: 10` |
+
+kafka's `MaxAttempts` bounds retries; franz retries a record until it is delivered unless
+`RecordRetries` or `RecordDeliveryTimeoutSeconds` is set (see the franz producer docs).
 
 ## Error Mapping
 
