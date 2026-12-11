@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: ClickHouse, Inc.
+// SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+// SPDX-License-Identifier: Apache-2.0
+
 // The code on this file is mostly imported from the clickhouse-go project
 // in https://github.com/ClickHouse/clickhouse-go/blob/main/struct_map.go;
 // The original license is maintained

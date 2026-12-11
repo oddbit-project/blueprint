@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+// SPDX-License-Identifier: Apache-2.0
+
 // Command dbx-sqlite is a runnable sample for the dbx package: it opens a
 // SQLite database (no external service required), creates a users table,
 // inserts two users through a dbx.Repository, counts them, fetches one by

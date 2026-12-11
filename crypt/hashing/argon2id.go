@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2018 Alex Edwards
+// SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+// SPDX-License-Identifier: MIT
+
 package hashing
 
 /*

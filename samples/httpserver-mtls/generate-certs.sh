@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+# SPDX-License-Identifier: Apache-2.0
 
 # Generate certificates for mTLS demo
 # This script creates a CA, server certificate, and client certificate
