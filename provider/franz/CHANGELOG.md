@@ -24,7 +24,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`kgo.ErrRecordTimeout` for the timeout); a failed record fails the others buffered for its
   partition, and the timeout counts `linger`. With
   `idempotent`, the record bounds apply only when failing the record is safe, so a record already sent
-  and not answered can still outlive them (#147).
+  and not answered can still outlive them, unless `allowIdempotentProduceCancellation` is set (#147).
+- `ProducerConfig.allowIdempotentProduceCancellation`, mapped to franz-go's
+  `AllowIdempotentProduceCancellation`. With `idempotent`, `recordDeliveryTimeout` and `recordRetries`
+  can then fail a record already sent and not answered, once its produce request is answered or times
+  out after `produceRequestTimeout`, so a produce waits roughly the longer of the two timeouts instead of
+  indefinitely. Such a record may have been written, and producing it again can duplicate it. No effect
+  without `idempotent`; `Validate` rejects it with a `transactionalId`
+  (`ErrIdempotentCancellationWithTransaction`). Off by default.
 
 ### Changed
 

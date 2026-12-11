@@ -18,6 +18,7 @@ const (
 	ErrInvalidIsolation    = utils.Error("invalid isolation level")
 	ErrTransactionAborted  = utils.Error("transaction was aborted")
 	ErrNoTransactionalID   = utils.Error("transactional ID required for transactions")
+	ErrIdempotentCancellationWithTransaction = utils.Error("idempotent produce cancellation cannot be used with a transactional ID")
 	ErrNilHandler          = utils.Error("handler function is nil")
 	ErrNilContext          = utils.Error("context is nil")
 	ErrMissingAWSRegion    = utils.Error("AWS region is required for MSK IAM authentication")
