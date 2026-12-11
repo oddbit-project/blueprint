@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+// SPDX-License-Identifier: Apache-2.0
+
 // Package duration provides a JSON-friendly duration type for
 // configuration. Values are stored as whole seconds (int64) so they
 // serialize as a plain integer, matching the OAuth/OIDC `expires_in`

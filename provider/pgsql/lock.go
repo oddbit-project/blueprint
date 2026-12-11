@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+// SPDX-License-Identifier: Apache-2.0
+
 // AdvisoryLock implements primitives to use PostgreSQL's advisory locks.
 //
 // These locks can be used to pipeline concurrent access between multiple database sessions. Keep in mind, both [Lock]

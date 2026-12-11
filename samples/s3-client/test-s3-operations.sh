@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+# SPDX-License-Identifier: Apache-2.0
 
 # S3 Client CLI Integration Test Script
 # This script tests all major operations of the S3 CLI against a MinIO server

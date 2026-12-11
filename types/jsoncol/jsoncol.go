@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+// SPDX-License-Identifier: Apache-2.0
+
 // Package jsoncol provides JSON[T], a generic database column type that
 // stores T as JSON text: PostgreSQL json/jsonb, or SQLite TEXT.
 //

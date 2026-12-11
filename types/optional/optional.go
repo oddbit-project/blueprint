@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+// SPDX-License-Identifier: Apache-2.0
+
 // Package optional provides Optional[T], a tri-state value for PATCH-style
 // request bodies, where "field absent", "field explicitly null" and "field
 // set to a value" mean different things:

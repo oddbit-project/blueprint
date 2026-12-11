@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2015-2020 InfluxData Inc.
+// SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+// SPDX-License-Identifier: MIT
+
 /*
  TLS Server Provider
 

@@ -9,6 +9,13 @@ permissions:
   contents: read
 
 jobs:
+  spdx:
+    name: SPDX headers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: sh .github/scripts/check-spdx.sh
+
   golangci:
     name: golangci-lint (${{ matrix.module }})
     runs-on: ubuntu-latest

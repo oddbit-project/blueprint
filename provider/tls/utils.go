@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2015-2020 InfluxData Inc.
+// SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+// SPDX-License-Identifier: MIT
+
 /*
   Adapted from https://github.com/influxdata/telegraf/tree/master/plugins/common/tls
   All changes are made available under the original MIT License:
