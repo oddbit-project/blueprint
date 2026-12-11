@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+# SPDX-License-Identifier: Apache-2.0
+
 """
 Basic usage examples for HMAC Python client library.
 

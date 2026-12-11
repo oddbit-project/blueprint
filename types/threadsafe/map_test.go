@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2024 Ravishanker Kusuma
+// SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+// SPDX-License-Identifier: MIT
+
 /*
 * imported from https://github.com/hayageek/threadsafe
 * (c) Copyright (c) 2024 Ravishanker Kusuma - MIT License
