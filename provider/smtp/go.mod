@@ -1,6 +1,6 @@
 module github.com/oddbit-project/blueprint/provider/smtp
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/oddbit-project/blueprint v0.15.0

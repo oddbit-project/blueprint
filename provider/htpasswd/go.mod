@@ -1,6 +1,6 @@
 module github.com/oddbit-project/blueprint/provider/htpasswd
 
-go 1.27.4
+go 1.27.5
 
 require golang.org/x/crypto v0.57.0
 

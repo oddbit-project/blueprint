@@ -1,6 +1,6 @@
 module github.com/oddbit-project/blueprint/provider/jwtprovider
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/golang-jwt/jwt/v5 v5.3.1

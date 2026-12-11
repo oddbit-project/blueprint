@@ -4,6 +4,13 @@ All notable changes to the Blueprint JWT provider will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Breaking changes
+
+- Requires Go 1.27.5 (was 1.27.4), whose standard library fixes CVE-2026-97050 (`encoding/json`
+  excessive memory consumption).
+
 ## [v0.11.0] - 2026-12-07
 
 Requires Go 1.27.4 and Blueprint core v0.11.0 or later. v0.10.0 is the last release on Go 1.26.5.
