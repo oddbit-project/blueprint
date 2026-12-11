@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+# SPDX-License-Identifier: Apache-2.0
 
 IP="127.0.0.1"
 SUBJECT_CA="/C=SE/PT=Porto/L=Porto/O=oddbit/OU=Ca/CN=$IP"

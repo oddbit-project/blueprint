@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+// SPDX-License-Identifier: Apache-2.0
+
 // Command s3-objectlock demonstrates the S3 provider's Object Lock (WORM) features:
 // bucket-level default retention, per-object retention (Governance/Compliance),
 // governance bypass, and legal holds.

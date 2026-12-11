@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+// SPDX-License-Identifier: Apache-2.0
+
 package franz
 
 import (
@@ -200,12 +203,20 @@ type ProducerConfig struct {
 
 	// Delivery bounds; 0 keeps franz-go's default. With Idempotent, franz-go enforces
 	// RecordDeliveryTimeout and RecordRetries only when failing the record cannot
-	// break sequence numbers, so a record already sent and not answered can outlive both.
+	// break sequence numbers, so a record already sent and not answered can outlive both
+	// (see AllowIdempotentProduceCancellation).
 	// A record that hits a bound fails every record buffered for its partition; the timeout
 	// counts Linger.
 	RecordDeliveryTimeout duration.Seconds `json:"recordDeliveryTimeout"` // Max time a record may wait for delivery (default: unbounded)
 	RecordRetries         int              `json:"recordRetries"`         // Max tries per record, failed metadata loads included (default: unbounded)
 	ProduceRequestTimeout duration.Seconds `json:"produceRequestTimeout"` // Time the broker may take to answer a produce request (default: 10s)
+
+	// AllowIdempotentProduceCancellation lets RecordDeliveryTimeout and RecordRetries fail an
+	// idempotent record that was already sent and not answered, once its produce request is answered
+	// or times out (ProduceRequestTimeout), and lets the context of the first record in a request
+	// cancel it. A record failed this way may still have been written: producing it again can
+	// duplicate it. Only has an effect with Idempotent; not allowed with TransactionalID.
+	AllowIdempotentProduceCancellation bool `json:"allowIdempotentProduceCancellation"`
 
 	// Compression
 	Compression string `json:"compression"` // none, gzip, snappy, lz4, zstd
@@ -221,6 +232,9 @@ func (c *ProducerConfig) Validate() error {
 	}
 	if c.Compression != "" && !slices.Contains(validCompression, c.Compression) {
 		return ErrInvalidCompression
+	}
+	if c.AllowIdempotentProduceCancellation && c.TransactionalID != "" {
+		return ErrIdempotentCancellationWithTransaction
 	}
 	return c.ValidateEnabled()
 }
@@ -302,6 +316,10 @@ func (c *ProducerConfig) buildOpts() ([]kgo.Opt, error) {
 	}
 	if c.ProduceRequestTimeout > 0 {
 		opts = append(opts, kgo.ProduceRequestTimeout(c.ProduceRequestTimeout.Std()))
+	}
+
+	if c.AllowIdempotentProduceCancellation {
+		opts = append(opts, kgo.AllowIdempotentProduceCancellation())
 	}
 
 	// Transactional producer

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2020-2026 João Pinheiro
+// SPDX-License-Identifier: Apache-2.0
+
 package franz
 
 import "github.com/oddbit-project/blueprint/utils"
@@ -15,6 +18,7 @@ const (
 	ErrInvalidIsolation    = utils.Error("invalid isolation level")
 	ErrTransactionAborted  = utils.Error("transaction was aborted")
 	ErrNoTransactionalID   = utils.Error("transactional ID required for transactions")
+	ErrIdempotentCancellationWithTransaction = utils.Error("idempotent produce cancellation cannot be used with a transactional ID")
 	ErrNilHandler          = utils.Error("handler function is nil")
 	ErrNilContext          = utils.Error("context is nil")
 	ErrMissingAWSRegion    = utils.Error("AWS region is required for MSK IAM authentication")

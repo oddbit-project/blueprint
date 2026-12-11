@@ -17,6 +17,28 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+### Security
+
+- **github.com/klauspost/compress**: upgraded from v1.18.7 to v1.20.2, fixing CVE-2026-116591 (panic on
+  two-block frames). It is an indirect dependency.
+- **github.com/andybalholm/brotli**: upgraded from v1.2.0 to v1.2.7, fixing CVE-2026-111497 (excessive
+  memory allocation when decompressing crafted streams). It is an indirect dependency.
+- **golang.org/x/net**: upgraded from v0.62.0 to v0.64.0, fixing CVE-2026-97044 (IDNA CPU use) and
+  CVE-2026-97047 (`httputil.ReverseProxy` CPU use with many trailers). It is an indirect dependency. The
+  upgrade also moves `golang.org/x/crypto` to v0.60.0, `golang.org/x/term` to v0.48.0, and `x/mod`,
+  `x/sync`, `x/sys` and `x/text`.
+- The provider modules that list these dependencies get the same versions: compress in clickhouse, etcd,
+  franz, kafka, mqtt, nats, pgsql, redis and s3; brotli in clickhouse; x/net in etcd, httpserver, mqtt,
+  prometheus and s3.
+
+### Breaking changes
+
+- **Go 1.27.5**: core requires Go 1.27.5 (was 1.27.4), and so does every provider module from its next
+  release. Go 1.27.5's standard library fixes CVE-2026-97044, CVE-2026-97047, CVE-2026-97048,
+  CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053 (`net/http`, `net/http/httputil`, `mime/multipart`,
+  `encoding/json`), which govulncheck reports as reachable from core and most providers. A consumer's
+  `go get` of such a release raises the consumer's own `go` line.
+
 ## [v0.17.1] - 2026-12-07
 
 ### Module versions
