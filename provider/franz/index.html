@@ -4085,9 +4085,11 @@ operations with native batch processing, transactions, and async production.</p>
 </span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">    </span><span class="nx">RecordRetries</span><span class="w">         </span><span class="kt">int</span><span class="w">              </span><span class="c1">// Max tries per record, failed metadata loads included (default: unbounded)</span>
 </span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="w">    </span><span class="nx">ProduceRequestTimeout</span><span class="w"> </span><span class="nx">duration</span><span class="p">.</span><span class="nx">Seconds</span><span class="w"> </span><span class="c1">// Time the broker may take to answer a produce request (default: 10s)</span>
 </span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>
-</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">    </span><span class="c1">// Compression</span>
-</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a><span class="w">    </span><span class="nx">Compression</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="c1">// none, gzip, snappy, lz4, zstd</span>
-</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="p">}</span>
+</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">    </span><span class="nx">AllowIdempotentProduceCancellation</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="c1">// Let the bounds fail sent, unanswered idempotent records; needs Idempotent (default: false)</span>
+</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>
+</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="w">    </span><span class="c1">// Compression</span>
+</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">    </span><span class="nx">Compression</span><span class="w"> </span><span class="kt">string</span><span class="w"> </span><span class="c1">// none, gzip, snappy, lz4, zstd</span>
+</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="p">}</span>
 </span></code></pre></div>
 <p>By default a record is retried until it is delivered, so <code>Produce</code> against an unreachable broker returns
 only when its context ends, with the context's error. <code>RecordDeliveryTimeout</code> or <code>RecordRetries</code>
@@ -4095,7 +4097,14 @@ make the record fail on its own with franz-go's error (<code>kgo.ErrRecordTimeou
 <code>BaseConfig.MaxRetries</code> does not bound produce requests. A record that hits either bound fails every
 record buffered for the same partition with it, and the timeout counts time spent lingering, so add
 <code>Linger</code> to it. With <code>Idempotent</code>, franz-go enforces the two record bounds only when failing the record
-cannot break sequence numbers: a record already sent and not answered can outlive both.</p>
+cannot break sequence numbers: a record already sent and not answered can outlive both.
+With <code>AllowIdempotentProduceCancellation</code> (which only has an effect with <code>Idempotent</code>), the two bounds can
+also fail such a record, once its produce request is answered or times out after <code>ProduceRequestTimeout</code>,
+and the context of the first record in a request can cancel that request. The wait is then roughly the
+longer of <code>RecordDeliveryTimeout</code> and <code>ProduceRequestTimeout</code>, not <code>RecordDeliveryTimeout</code> alone. This
+costs idempotency's duplicate protection: the broker may already have written a record failed this way, so
+producing it again can store it twice. It cannot be combined with <code>TransactionalID</code>
+(<code>ErrIdempotentCancellationWithTransaction</code>).</p>
 <h3 id="creating-a-producer">Creating a Producer<a class="headerlink" href="#creating-a-producer" title="Permanent link">&para;</a></h3>
 <div class="language-go highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">package</span><span class="w"> </span><span class="nx">main</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
@@ -4928,7 +4937,7 @@ round-trip), and marks are also committed on a graceful <code>Close()</code>.</p
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 11, 2026 10:05:22 UTC">December 11, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 11, 2026 11:39:01 UTC">December 11, 2026</span>
   </span>
 
     
