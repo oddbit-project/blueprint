@@ -47,9 +47,9 @@ type ProducerConfig struct {
     TransactionalID string // For transactional producer
 
     // Delivery bounds (0 keeps franz-go's default)
-    RecordDeliveryTimeoutSeconds int // Max time a record may wait for delivery (default: unbounded)
-    RecordRetries                int // Max tries per record, failed metadata loads included (default: unbounded)
-    ProduceRequestTimeoutSeconds int // Time the broker may take to answer a produce request (default: 10)
+    RecordDeliveryTimeout duration.Seconds // Max time a record may wait for delivery (default: unbounded)
+    RecordRetries         int              // Max tries per record, failed metadata loads included (default: unbounded)
+    ProduceRequestTimeout duration.Seconds // Time the broker may take to answer a produce request (default: 10s)
 
     // Compression
     Compression string // none, gzip, snappy, lz4, zstd
@@ -57,7 +57,7 @@ type ProducerConfig struct {
 ```
 
 By default a record is retried until it is delivered, so `Produce` against an unreachable broker returns
-only when its context ends, with the context's error. `RecordDeliveryTimeoutSeconds` or `RecordRetries`
+only when its context ends, with the context's error. `RecordDeliveryTimeout` or `RecordRetries`
 make the record fail on its own with franz-go's error (`kgo.ErrRecordTimeout` for the timeout) instead.
 `BaseConfig.MaxRetries` does not bound produce requests. A record that hits either bound fails every
 record buffered for the same partition with it, and the timeout counts time spent lingering, so add

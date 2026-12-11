@@ -12,11 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `ProducerConfig` fields `recordDeliveryTimeoutSeconds`, `recordRetries` and
-  `produceRequestTimeoutSeconds`, mapped to franz-go's `RecordDeliveryTimeout`, `RecordRetries` and
+- `ProducerConfig` fields `recordDeliveryTimeout` and `produceRequestTimeout` (`duration.Seconds`,
+  whole seconds) and `recordRetries`, mapped to franz-go's `RecordDeliveryTimeout`, `RecordRetries` and
   `ProduceRequestTimeout`. Unset (0), franz-go's defaults apply as before: a record is retried until
   delivered, so `Produce` against an unreachable broker waits for the caller's context. Set
-  `recordDeliveryTimeoutSeconds` or `recordRetries` to have it fail with franz-go's error instead
+  `recordDeliveryTimeout` or `recordRetries` to have it fail with franz-go's error instead
   (`kgo.ErrRecordTimeout` for the timeout); a failed record fails the others buffered for its
   partition, and the timeout counts `linger`. With
   `idempotent`, the record bounds apply only when failing the record is safe, so a record already sent

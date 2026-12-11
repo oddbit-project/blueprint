@@ -25,8 +25,8 @@ func issue147Producer(t *testing.T, brokers string, mutate func(*ProducerConfig)
 	return p
 }
 
-func TestIssue147_RecordDeliveryTimeoutSecondsMapsToKgo(t *testing.T) {
-	p := issue147Producer(t, "localhost:9092", func(c *ProducerConfig) { c.RecordDeliveryTimeoutSeconds = 7 })
+func TestIssue147_RecordDeliveryTimeoutMapsToKgo(t *testing.T) {
+	p := issue147Producer(t, "localhost:9092", func(c *ProducerConfig) { c.RecordDeliveryTimeout = 7 })
 	assert.Equal(t, 7*time.Second, p.Client().OptValue(kgo.RecordDeliveryTimeout))
 }
 
@@ -36,14 +36,14 @@ func TestIssue147_RecordDeliveryTimeoutUnsetStaysZero(t *testing.T) {
 }
 
 func TestIssue147_RecordDeliveryTimeoutNegativeIgnored(t *testing.T) {
-	p := issue147Producer(t, "localhost:9092", func(c *ProducerConfig) { c.RecordDeliveryTimeoutSeconds = -1 })
+	p := issue147Producer(t, "localhost:9092", func(c *ProducerConfig) { c.RecordDeliveryTimeout = -1 })
 	assert.Equal(t, time.Duration(0), p.Client().OptValue(kgo.RecordDeliveryTimeout))
 }
 
 func TestIssue147_RecordDeliveryTimeoutWithIdempotent(t *testing.T) {
 	p := issue147Producer(t, "localhost:9092", func(c *ProducerConfig) {
 		c.Idempotent = true
-		c.RecordDeliveryTimeoutSeconds = 3
+		c.RecordDeliveryTimeout = 3
 	})
 	assert.Equal(t, 3*time.Second, p.Client().OptValue(kgo.RecordDeliveryTimeout))
 }
@@ -58,8 +58,8 @@ func TestIssue147_RecordRetriesUnsetStaysDefault(t *testing.T) {
 	assert.Equal(t, int64(math.MaxInt64), p.Client().OptValue(kgo.RecordRetries))
 }
 
-func TestIssue147_ProduceRequestTimeoutSecondsMapsToKgo(t *testing.T) {
-	p := issue147Producer(t, "localhost:9092", func(c *ProducerConfig) { c.ProduceRequestTimeoutSeconds = 25 })
+func TestIssue147_ProduceRequestTimeoutMapsToKgo(t *testing.T) {
+	p := issue147Producer(t, "localhost:9092", func(c *ProducerConfig) { c.ProduceRequestTimeout = 25 })
 	assert.Equal(t, 25*time.Second, p.Client().OptValue(kgo.ProduceRequestTimeout))
 }
 
@@ -74,7 +74,7 @@ func TestIssue147_ProduceToUnreachableBrokerEndsOnRecordDeliveryTimeout(t *testi
 	addr := l.Addr().String()
 	require.NoError(t, l.Close())
 
-	p := issue147Producer(t, addr, func(c *ProducerConfig) { c.RecordDeliveryTimeoutSeconds = 5 })
+	p := issue147Producer(t, addr, func(c *ProducerConfig) { c.RecordDeliveryTimeout = 5 })
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
