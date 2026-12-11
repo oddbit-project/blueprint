@@ -24,7 +24,7 @@ Blueprint is a modular Go application framework for building web applications an
 
 ### Installation
 
-Blueprint requires Go 1.27.4 or later.
+Blueprint requires Go 1.27.5 or later.
 
 ```bash
 # Install core framework

@@ -1,6 +1,6 @@
 module github.com/oddbit-project/blueprint/provider/sqlite
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/doug-martin/goqu/v9 v9.19.0
