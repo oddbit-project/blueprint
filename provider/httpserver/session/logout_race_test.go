@@ -23,7 +23,7 @@ type deleteAfterGetKV struct{ kv.KV }
 
 func (d *deleteAfterGetKV) Get(k string) ([]byte, error) {
 	v, err := d.KV.Get(k)
-	_ = d.KV.Delete(k)
+	_ = d.Delete(k)
 	return v, err
 }
 
