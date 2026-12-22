@@ -113,13 +113,6 @@ func (j *jwtProvider) GenerateToken(subject string, data map[string]any) (string
 	if j.cfg.VerifyOnly {
 		return "", ErrSigningKeyUnavailable
 	}
-	// Check session limit if enabled
-	if j.cfg.TrackUserTokens && j.cfg.MaxUserSessions > 0 {
-		if err := j.enforceSessionLimit(subject); err != nil {
-			return "", err
-		}
-	}
-
 	// Prevent header injection via custom claims
 	for key := range data {
 		if isReservedClaim(key) {
@@ -155,6 +148,34 @@ func (j *jwtProvider) GenerateToken(subject string, data map[string]any) (string
 		claims.Data[k] = v
 	}
 
+	// Track the token before signing it, so that concurrent calls cannot exceed the session limit
+	if j.cfg.TrackUserTokens && j.revocationManager != nil {
+		if j.cfg.MaxUserSessions > 0 {
+			tracked, err := j.revocationManager.trackUserTokenLimit(subject, jwtID, expiresAt, j.cfg.MaxUserSessions)
+			if err != nil {
+				return "", err
+			}
+			if !tracked {
+				return "", ErrMaxSessionsExceeded
+			}
+		} else {
+			j.revocationManager.backend.TrackUserToken(subject, jwtID, expiresAt)
+		}
+	}
+
+	tokenString, err := j.signToken(claims)
+	if err != nil {
+		if j.cfg.TrackUserTokens && j.revocationManager != nil {
+			// release the session; the token was never issued
+			_ = j.revocationManager.RevokeToken(jwtID, expiresAt)
+		}
+		return "", err
+	}
+	return tokenString, nil
+}
+
+// signToken creates and signs the token for claims
+func (j *jwtProvider) signToken(claims *Claims) (string, error) {
 	// Create token with key ID header for JWKS support
 	token := jwt.NewWithClaims(j.cfg.signingMethod, claims)
 	if j.cfg.KeyID != "" {
@@ -200,11 +221,6 @@ func (j *jwtProvider) GenerateToken(subject string, data map[string]any) (string
 		}
 	default:
 		return "", ErrInvalidSigningAlgorithm
-	}
-
-	// Track the token for the user if tracking is enabled
-	if j.cfg.TrackUserTokens && j.revocationManager != nil {
-		j.revocationManager.backend.TrackUserToken(subject, jwtID, expiresAt)
 	}
 
 	return tokenString, nil
@@ -441,20 +457,6 @@ func (j *jwtProvider) IsTokenRevoked(tokenID string) bool {
 // GetRevocationManager get revocation manager instance
 func (j *jwtProvider) GetRevocationManager() *RevocationManager {
 	return j.revocationManager
-}
-
-// enforceSessionLimit checks and enforces session limits for a user
-func (j *jwtProvider) enforceSessionLimit(userID string) error {
-	if j.revocationManager == nil {
-		return nil
-	}
-
-	tokens := j.revocationManager.backend.GetUserTokens(userID)
-	if len(tokens) >= j.cfg.MaxUserSessions {
-		return ErrMaxSessionsExceeded
-	}
-
-	return nil
 }
 
 // GetActiveUserTokens returns all active tokens for a user

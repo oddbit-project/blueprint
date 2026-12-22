@@ -299,9 +299,18 @@ type DatabaseRevocationBackend struct {
 }
 
 func (d *DatabaseRevocationBackend) RevokeToken(tokenID string, expiresAt time.Time) error {
-	_, err := d.db.Exec("INSERT INTO revoked_tokens (token_id, expires_at, revoked_at) VALUES (?, ?, ?)",
+	// one atomic statement (token_id is the primary key): Refresh relies on it to accept a token only once
+	result, err := d.db.Exec("INSERT INTO revoked_tokens (token_id, expires_at, revoked_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
         tokenID, expiresAt, time.Now())
-	return err
+	if err != nil {
+		return err
+	}
+	if n, err := result.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return jwtprovider.ErrTokenAlreadyRevoked
+	}
+	return nil
 }
 
 func (d *DatabaseRevocationBackend) IsTokenRevoked(tokenID string) bool {
@@ -312,7 +321,8 @@ func (d *DatabaseRevocationBackend) IsTokenRevoked(tokenID string) bool {
 }
 
 // Implement other RevocationBackend methods, including TrackUserToken and GetUserTokens, which TrackUserTokens and
-// MaxUserSessions use...
+// MaxUserSessions use. If several processes share the backend, also implement SessionLimitBackend, or concurrent
+// logins can exceed MaxUserSessions...
 
 // Optional (UserRevocationBackend): lets RevokeAllUserTokens cover untracked tokens too. RevokeAllUserTokens must store
 // issuedBefore for the user, keeping the latest. Store both times with nanosecond precision

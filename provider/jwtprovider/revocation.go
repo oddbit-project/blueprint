@@ -4,6 +4,8 @@
 package jwtprovider
 
 import (
+	"hash/maphash"
+	"sync"
 	"time"
 
 	"github.com/oddbit-project/blueprint/utils"
@@ -21,7 +23,9 @@ const (
 
 // RevocationBackend defines the interface for token revocation storage
 type RevocationBackend interface {
-	// RevokeToken revokes a token by its ID with an optional expiration time
+	// RevokeToken revokes a token by its ID with an optional expiration time. It must check and revoke the token in one
+	// atomic operation, and return ErrTokenAlreadyRevoked if it was already revoked: Refresh relies on it to accept
+	// a token only once
 	RevokeToken(tokenID string, expiresAt time.Time) error
 
 	// IsTokenRevoked checks if a token is revoked
@@ -54,6 +58,14 @@ type UserRevocationBackend interface {
 	IsUserRevoked(userID string, issuedAt time.Time) bool
 }
 
+// SessionLimitBackend is implemented by revocation backends that can enforce MaxUserSessions atomically. With other
+// backends, processes that share the backend can together exceed the limit
+type SessionLimitBackend interface {
+	// TrackUserTokenLimit tracks the token like TrackUserToken, unless the user already has maxTokens active tokens.
+	// It must count and track in one atomic operation, and returns false if the token was not tracked
+	TrackUserTokenLimit(userID, tokenID string, expiresAt time.Time, maxTokens int) (bool, error)
+}
+
 // RevokedToken represents a revoked token
 type RevokedToken struct {
 	TokenID   string    `json:"tokenId"`
@@ -75,6 +87,14 @@ type TokenMetadata struct {
 // RevocationManager manages token revocation
 type RevocationManager struct {
 	backend RevocationBackend
+	locks   [64]sync.Mutex // serialize check-then-write sequences for backends that are not atomic; see lock
+}
+
+var lockSeed = maphash.MakeSeed()
+
+// lock returns the mutex for a token or user ID
+func (rm *RevocationManager) lock(id string) *sync.Mutex {
+	return &rm.locks[maphash.String(lockSeed, id)%uint64(len(rm.locks))]
 }
 
 // NewRevocationManager creates a new revocation manager
@@ -93,12 +113,32 @@ func (rm *RevocationManager) RevokeToken(tokenID string, expiresAt time.Time) er
 		return ErrInvalidTokenID
 	}
 
-	// Check if already revoked
+	mutex := rm.lock(tokenID)
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	// Check if already revoked; atomic backends do it again in RevokeToken
 	if rm.backend.IsTokenRevoked(tokenID) {
 		return ErrTokenAlreadyRevoked
 	}
 
 	return rm.backend.RevokeToken(tokenID, expiresAt)
+}
+
+// trackUserTokenLimit tracks a token unless the user already has maxTokens active tokens
+func (rm *RevocationManager) trackUserTokenLimit(userID, tokenID string, expiresAt time.Time, maxTokens int) (bool, error) {
+	if backend, ok := rm.backend.(SessionLimitBackend); ok {
+		return backend.TrackUserTokenLimit(userID, tokenID, expiresAt, maxTokens)
+	}
+
+	mutex := rm.lock(userID)
+	mutex.Lock()
+	defer mutex.Unlock()
+	if len(rm.backend.GetUserTokens(userID)) >= maxTokens {
+		return false, nil
+	}
+	rm.backend.TrackUserToken(userID, tokenID, expiresAt)
+	return true, nil
 }
 
 // IsTokenRevoked checks if a token is revoked

@@ -36,10 +36,14 @@ func NewMemoryRevocationBackend() *MemoryRevocationBackend {
 	return backend
 }
 
-// RevokeToken revokes a token by its ID
+// RevokeToken revokes a token by its ID; returns ErrTokenAlreadyRevoked if it is already revoked
 func (m *MemoryRevocationBackend) RevokeToken(tokenID string, expiresAt time.Time) error {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
+
+	if revoked, exists := m.revokedTokens[tokenID]; exists && !time.Now().After(revoked.ExpiresAt) {
+		return ErrTokenAlreadyRevoked
+	}
 
 	// Store revoked token
 	revokedToken := &RevokedToken{
@@ -253,7 +257,25 @@ func (m *MemoryRevocationBackend) TrackUserToken(userID, tokenID string, expires
 
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
+	m.trackUserToken(userID, tokenID, expiresAt)
+}
 
+// TrackUserTokenLimit tracks the token unless the user already has maxTokens active tokens
+func (m *MemoryRevocationBackend) TrackUserTokenLimit(userID, tokenID string, expiresAt time.Time, maxTokens int) (bool, error) {
+	m.mutex.Lock()
+	defer m.mutex.Unlock()
+
+	if len(m.activeUserTokens(userID)) >= maxTokens {
+		return false, nil
+	}
+	if userID != "" && tokenID != "" {
+		m.trackUserToken(userID, tokenID, expiresAt)
+	}
+	return true, nil
+}
+
+// trackUserToken tracks a token (must be called with lock held)
+func (m *MemoryRevocationBackend) trackUserToken(userID, tokenID string, expiresAt time.Time) {
 	// Store token metadata
 	m.tokenMetadata[tokenID] = &TokenMetadata{
 		TokenID:   tokenID,
@@ -279,7 +301,11 @@ func (m *MemoryRevocationBackend) TrackUserToken(userID, tokenID string, expires
 func (m *MemoryRevocationBackend) GetUserTokens(userID string) []string {
 	m.mutex.RLock()
 	defer m.mutex.RUnlock()
-	
+	return m.activeUserTokens(userID)
+}
+
+// activeUserTokens returns the tokens of a user that are not revoked (must be called with lock held)
+func (m *MemoryRevocationBackend) activeUserTokens(userID string) []string {
 	tokens := make([]string, 0)
 	if tokenIDs, exists := m.userTokens[userID]; exists {
 		// Return a copy to avoid race conditions
