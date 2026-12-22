@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	tlsProvider "github.com/oddbit-project/blueprint/provider/tls"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -87,8 +88,19 @@ func TestBaseConfigValidate(t *testing.T) {
 			config: BaseConfig{
 				Brokers:  "localhost:9092",
 				AuthType: AuthTypeOAuth,
+				ClientConfig: tlsProvider.ClientConfig{
+					TLSEnable: true,
+				},
 			},
 			expectedErr: nil,
+		},
+		{
+			name: "oauth without tls",
+			config: BaseConfig{
+				Brokers:  "localhost:9092",
+				AuthType: AuthTypeOAuth,
+			},
+			expectedErr: ErrOAuthRequiresTLS,
 		},
 	}
 

@@ -23,4 +23,6 @@ const (
 	ErrNilContext          = utils.Error("context is nil")
 	ErrMissingAWSRegion    = utils.Error("AWS region is required for MSK IAM authentication")
 	ErrMissingOAuthTokenURL = utils.Error("OAuth token URL is required for OAuth authentication")
+	ErrMissingOAuthClientID = utils.Error("OAuth client ID is required for OAuth authentication")
+	ErrOAuthRequiresTLS     = utils.Error("OAuth authentication requires tlsEnable: the access token would be sent in cleartext")
 )

@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+
+- `authType` `oauth` gets an access token from `oauthTokenUrl` with the client credentials grant. It used to send the
+  client secret to the broker as the token. **Rotate the client secret if you used it.**
+
+### Breaking changes
+
+- `authType` `oauth` requires `tlsEnable` and `oauthClientId`. An access token set as `oauthSecret` no longer works.
+
 ## [v0.12.0] - 2026-12-11
 
 Requires Blueprint core v0.15.0.
