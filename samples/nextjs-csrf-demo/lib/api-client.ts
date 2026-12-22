@@ -23,8 +23,9 @@ class APIClient {
     }
 
     const data = await response.json();
-    this.csrfToken = data.csrf_token;
-    return this.csrfToken;
+    const token: string = data.csrf_token;
+    this.csrfToken = token;
+    return token;
   }
 
   private async makeRequest<T>(
