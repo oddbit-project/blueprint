@@ -17,6 +17,25 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+### Security
+
+- `crypt/secure`: AES-256-GCM nonces are now fully random. They were a 4-byte random prefix and a counter that started at
+  zero in every instance, so instances that share a long-lived key could repeat a nonce. The format does not change:
+  existing data still decrypts. A key must not be used for more than 2^32 encryptions.
+- `log`: the `pretty` format escapes control characters, line separators and bidirectional formatting characters in
+  messages, field names and nested values, so request data can no longer forge log lines or send escape sequences to a terminal. A
+  message with line breaks is now printed on one line. The `json` format is not affected.
+
+### Added
+
+- `secure.AES256GCM` has `EncryptWithAAD` and `DecryptWithAAD`, which authenticate additional data. Other
+  implementations of the interface must add them.
+
+### Deprecated
+
+- `secure.ErrNonceExhausted` is no longer returned.
+
+
 ## [v0.19.0] - 2026-12-22
 
 ### Module versions

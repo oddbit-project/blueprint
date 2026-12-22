@@ -4,8 +4,6 @@
 package secure
 
 import (
-	"encoding/binary"
-	"math"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -56,34 +54,37 @@ func TestAES256GCM_NonceUniqueness(t *testing.T) {
 		// Check that we haven't seen this nonce before
 		assert.False(t, nonces[nonceStr], "Nonce reuse detected at iteration %d", i)
 		nonces[nonceStr] = true
-
-		// Verify counter is incrementing (last 8 bytes of nonce)
-		counter := binary.BigEndian.Uint64(nonce[4:])
-		assert.Equal(t, uint64(i), counter, "Counter mismatch at iteration %d", i)
 	}
 }
 
-func TestAES256GCM_CounterExhaustion(t *testing.T) {
+// Instances that share a key must not depend on instance state for unique nonces
+func TestAES256GCM_NonceIsRandomInEveryInstance(t *testing.T) {
 	key := make([]byte, 32)
-	for i := range key {
-		key[i] = byte(i)
+	suffixes := make(map[string]bool)
+	for i := 0; i < 100; i++ {
+		gcm, err := NewAES256GCM(key)
+		require.NoError(t, err)
+		ciphertext, err := gcm.Encrypt([]byte("test"))
+		require.NoError(t, err)
+		suffixes[string(ciphertext[4:12])] = true
 	}
+	assert.Len(t, suffixes, 100)
+}
 
-	gcm, err := NewAES256GCM(key)
-	require.NoError(t, err)
-	defer gcm.Clear()
-
-	// Set counter to max value - 1
-	impl := gcm.(*aes256Gcm)
-	impl.counter = math.MaxUint64 - 1
-
-	// This should succeed
-	_, err = gcm.Encrypt([]byte("test"))
+func TestAES256GCM_AdditionalData(t *testing.T) {
+	gcm, err := NewAES256GCM(make([]byte, 32))
 	require.NoError(t, err)
 
-	// This should fail with ErrNonceExhausted
-	_, err = gcm.Encrypt([]byte("test"))
-	assert.ErrorIs(t, err, ErrNonceExhausted)
+	bound, err := gcm.EncryptWithAAD([]byte("test"), []byte("a"))
+	require.NoError(t, err)
+	plain, err := gcm.DecryptWithAAD(bound, []byte("a"))
+	require.NoError(t, err)
+	assert.Equal(t, "test", string(plain))
+
+	_, err = gcm.DecryptWithAAD(bound, []byte("b"))
+	assert.ErrorIs(t, err, ErrAuthenticationFailed)
+	_, err = gcm.Decrypt(bound)
+	assert.ErrorIs(t, err, ErrAuthenticationFailed)
 }
 
 func TestAES256GCM_ThreadSafety(t *testing.T) {
@@ -112,10 +113,6 @@ func TestAES256GCM_ThreadSafety(t *testing.T) {
 	for i := 0; i < 10; i++ {
 		<-done
 	}
-
-	// Check that counter is at expected value
-	impl := gcm.(*aes256Gcm)
-	assert.Equal(t, uint64(1000), impl.counter)
 }
 
 func TestAES256GCM_InvalidKeyLength(t *testing.T) {
@@ -143,7 +140,6 @@ func TestAES256GCM_Clear(t *testing.T) {
 
 	// Verify key is cleared
 	assert.Nil(t, impl.key)
-	assert.Equal(t, uint64(0), impl.counter)
 }
 
 func TestConstantTimeKeyLengthCheck(t *testing.T) {

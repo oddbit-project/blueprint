@@ -299,6 +299,11 @@ if err != nil {
 }
 ```
 
+Nonces are random, so instances can share a key. Use a key for at most 2^32 encryptions in total.
+
+`EncryptWithAAD` and `DecryptWithAAD` also authenticate additional data that is not stored in the result, such as the
+name of a record. Decryption fails if it differs, so an encrypted value cannot be moved to another record.
+
 ### Error Constants
 
 ```go
@@ -317,7 +322,6 @@ var (
 var (
     ErrInvalidKeyLength    = errors.New("key length must be 32 bytes")
     ErrDataTooShort        = errors.New("data too short")
-    ErrNonceExhausted      = errors.New("nonce counter exhausted, key rotation required")
     ErrAuthenticationFailed = errors.New("authentication failed")
 )
 ```

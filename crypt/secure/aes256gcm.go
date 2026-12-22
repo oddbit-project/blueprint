@@ -11,13 +11,12 @@ import (
 	"encoding/binary"
 	"github.com/oddbit-project/blueprint/utils"
 	"io"
-	"math"
-	"sync"
 )
 
 const (
-	ErrInvalidKeyLength     = utils.Error("key length must be 32 bytes")
-	ErrDataTooShort         = utils.Error("data too short")
+	ErrInvalidKeyLength = utils.Error("key length must be 32 bytes")
+	ErrDataTooShort     = utils.Error("data too short")
+	// ErrNonceExhausted is no longer returned: nonces are random since v0.20.0
 	ErrNonceExhausted       = utils.Error("nonce counter exhausted, key rotation required")
 	ErrAuthenticationFailed = utils.Error("authentication failed")
 )
@@ -25,13 +24,15 @@ const (
 type AES256GCM interface {
 	Encrypt(data []byte) ([]byte, error)
 	Decrypt(data []byte) ([]byte, error)
+	// EncryptWithAAD encrypts data and authenticates additionalData, which is not stored in the result.
+	// Decryption succeeds only with the same additionalData
+	EncryptWithAAD(data, additionalData []byte) ([]byte, error)
+	DecryptWithAAD(data, additionalData []byte) ([]byte, error)
 	Clear()
 }
 
 type aes256Gcm struct {
-	key     []byte
-	counter uint64
-	mu      sync.Mutex
+	key []byte
 }
 
 // NewAES256GCM creates a AES256GCM object
@@ -42,8 +43,7 @@ func NewAES256GCM(key []byte) (AES256GCM, error) {
 	}
 
 	result := &aes256Gcm{
-		key:     make([]byte, len(key)),
-		counter: 0,
+		key: make([]byte, len(key)),
 	}
 	copy(result.key, key)
 	return result, nil
@@ -81,17 +81,6 @@ func (a *aes256Gcm) Clear() {
 
 		a.key = nil
 	}
-	// Clear counter
-	a.counter = 0
-}
-
-// isCounterExhausted performs constant-time check for counter exhaustion
-func (a *aes256Gcm) isCounterExhausted() bool {
-	max := make([]byte, 8)
-	binary.BigEndian.PutUint64(max, math.MaxUint64)
-	current := make([]byte, 8)
-	binary.BigEndian.PutUint64(current, a.counter)
-	return subtle.ConstantTimeCompare(max, current) == 1
 }
 
 // constantTimeMinLength performs constant-time minimum length validation
@@ -130,7 +119,13 @@ func extractNonceConstantTime(data []byte, nonceSize int) []byte {
 }
 
 // Encrypt encrypt data using AES256-GCM
+// The nonce is random, so a key must not be used for more than 2^32 encryptions, all instances included
 func (a *aes256Gcm) Encrypt(data []byte) ([]byte, error) {
+	return a.EncryptWithAAD(data, nil)
+}
+
+// EncryptWithAAD encrypts data using AES256-GCM, and authenticates additionalData
+func (a *aes256Gcm) EncryptWithAAD(data, additionalData []byte) ([]byte, error) {
 	// Constant-time key validation
 	if !constantTimeKeyLengthCheck(a.key) {
 		return nil, ErrInvalidKeyLength
@@ -147,30 +142,17 @@ func (a *aes256Gcm) Encrypt(data []byte) ([]byte, error) {
 		return nil, err
 	}
 
-	// Lock to ensure thread-safe counter increment
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	// Constant-time counter exhaustion check
-	if a.isCounterExhausted() {
-		return nil, ErrNonceExhausted
-	}
-
-	// Create nonce from counter
+	// A counter would restart in every instance that shares the key; a random nonce does not depend on instance state
 	nonce := make([]byte, gcm.NonceSize())
-	// Use first 4 bytes for random prefix to reduce correlation
-	if _, err = io.ReadFull(rand.Reader, nonce[:4]); err != nil {
+	if _, err = io.ReadFull(rand.Reader, nonce); err != nil {
 		return nil, err
 	}
-	// Use remaining 8 bytes for counter
-	binary.BigEndian.PutUint64(nonce[4:], a.counter)
-	a.counter++
 
 	// Seal encrypts and authenticates plaintext, authenticates the
 	// additional data and appends the result to dst, returning the updated
 	// slice. The nonce must be NonceSize() bytes long and unique for all
 	// time, for a given key.
-	encrypted := gcm.Seal(nil, nonce, data, nil)
+	encrypted := gcm.Seal(nil, nonce, data, additionalData)
 
 	// Prepend nonce
 	result := append(nonce, encrypted...)
@@ -179,6 +161,11 @@ func (a *aes256Gcm) Encrypt(data []byte) ([]byte, error) {
 
 // Decrypt decrypt data using AES256-GCM
 func (a *aes256Gcm) Decrypt(data []byte) ([]byte, error) {
+	return a.DecryptWithAAD(data, nil)
+}
+
+// DecryptWithAAD decrypts data encrypted by EncryptWithAAD with the same additionalData
+func (a *aes256Gcm) DecryptWithAAD(data, additionalData []byte) ([]byte, error) {
 	// Pre-allocate all possible errors for constant-time selection
 	errors := []error{
 		nil,                     // 0: success
@@ -233,7 +220,7 @@ func (a *aes256Gcm) Decrypt(data []byte) ([]byte, error) {
 		ciphertext := data[nonceSize:]
 
 		// Attempt decryption
-		result, err = gcm.Open(nil, nonce, ciphertext, nil)
+		result, err = gcm.Open(nil, nonce, ciphertext, additionalData)
 		if err != nil {
 			successCondition := 0
 			if errorIndex == 0 {
