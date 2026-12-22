@@ -156,10 +156,10 @@ github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ=
 github.com/oddbit-project/blueprint/provider/hmacprovider v0.12.0 h1:hOF6bm04c1Rq0vOHNxbzAebGRGNsBKBD39VTVVLRWqo=
 github.com/oddbit-project/blueprint/provider/hmacprovider v0.12.0/go.mod h1:ytRGvYwckfqw5BVb6Xkh3zEFxaJ8Yxk3aNdeRXLcGrg=
-github.com/oddbit-project/blueprint/provider/htpasswd v0.11.0 h1:HLXn48tvTDzugLwxd6OQEzspLgLTzqMnxZU+L83En34=
-github.com/oddbit-project/blueprint/provider/htpasswd v0.11.0/go.mod h1:TL2sPHNy4tiN8iNNTUlUSNA7GZHCCmZEZ9/Kj95W8zs=
-github.com/oddbit-project/blueprint/provider/jwtprovider v0.12.0 h1:M8Kgd8I8iKcxI24GJ1KD8W0VMB+rXAjnA6UROr/2SoQ=
-github.com/oddbit-project/blueprint/provider/jwtprovider v0.12.0/go.mod h1:RpksZjeTLYRzLjpP7CJeMuwr23QmqO1mzHhxuHm8kiU=
+github.com/oddbit-project/blueprint/provider/htpasswd v0.12.0 h1:T6iEU5M65/blgpjk23Q2IahkBaIj7AlZhkyFNYwNcg4=
+github.com/oddbit-project/blueprint/provider/htpasswd v0.12.0/go.mod h1:32lT2u7VZib3+vaFBPQK6cImkDr1+JQd0FRpkHrAzf0=
+github.com/oddbit-project/blueprint/provider/jwtprovider v0.13.0 h1:zk0Xllb5061KkNa1ccHVdktZvkKEyOiuhWTBHbj8Gxk=
+github.com/oddbit-project/blueprint/provider/jwtprovider v0.13.0/go.mod h1:RpksZjeTLYRzLjpP7CJeMuwr23QmqO1mzHhxuHm8kiU=
 github.com/oddbit-project/blueprint/provider/redis v0.13.0 h1:Lw+0iVTPx3YSO8jVI963cBgPshaA79wr5CRedcLbnZQ=
 github.com/oddbit-project/blueprint/provider/redis v0.13.0/go.mod h1:IVcisBhzdNuVBtoKYuAfvWThVoQg2W4tbKdMyinWT4I=
 github.com/opencontainers/go-digest v1.0.0 h1:apOUWs51W5PlhuyGyz9FCeeBIOUDA/6nW8Oi/yOhh5U=
