@@ -155,7 +155,7 @@ func NewClient(cfg *Config) (*Client, error) {
 		Client:        nil,
 		QoS:           byte(cfg.QoS),
 		Timeout:       time.Duration(cfg.Timeout) * time.Second,
-		Retain:        true,
+		Retain:        cfg.Retain,
 	}
 
 	// run extra configurations

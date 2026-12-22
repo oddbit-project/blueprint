@@ -6,8 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `Retain` (`retain`) is applied. Before, every message was published as retained, whatever the setting (#160).
+
 ### Breaking changes
 
+- With the default `Retain: false`, the broker no longer keeps the last message of a topic for later subscribers. Set
+  `Retain: true` if they rely on it. Messages retained by earlier releases stay on the broker until replaced: to clear
+  one, publish an empty message to its topic with `Retain: true`.
 - Requires Go 1.27.5 (was 1.26.5), whose standard library fixes CVE-2026-97044, CVE-2026-97047,
   CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053.
 
