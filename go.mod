@@ -15,10 +15,10 @@ require (
 	github.com/oddbit-project/blueprint/provider/clickhouse v0.8.4
 	github.com/oddbit-project/blueprint/provider/etcd v0.9.1
 	github.com/oddbit-project/blueprint/provider/franz v0.8.5
-	github.com/oddbit-project/blueprint/provider/hmacprovider v0.9.0
-	github.com/oddbit-project/blueprint/provider/htpasswd v0.9.0
-	github.com/oddbit-project/blueprint/provider/httpserver v0.11.0
-	github.com/oddbit-project/blueprint/provider/jwtprovider v0.9.0
+	github.com/oddbit-project/blueprint/provider/hmacprovider v0.12.0
+	github.com/oddbit-project/blueprint/provider/htpasswd v0.12.0
+	github.com/oddbit-project/blueprint/provider/httpserver v0.14.0
+	github.com/oddbit-project/blueprint/provider/jwtprovider v0.13.0
 	github.com/oddbit-project/blueprint/provider/kafka v0.8.4
 	github.com/oddbit-project/blueprint/provider/metrics v0.8.2
 	github.com/oddbit-project/blueprint/provider/mqtt v0.8.2
@@ -117,7 +117,7 @@ require (
 	github.com/nats-io/nkeys v0.4.11 // indirect
 	github.com/nats-io/nuid v1.0.1 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
-	github.com/oddbit-project/blueprint/provider/redis v0.9.0 // indirect
+	github.com/oddbit-project/blueprint/provider/redis v0.13.0 // indirect
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/paulmach/orb v0.12.0 // indirect
@@ -166,6 +166,7 @@ require (
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/arch v0.21.0 // indirect
 	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/oauth2 v0.37.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
