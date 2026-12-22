@@ -4,6 +4,7 @@
 package etcd
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -19,7 +20,8 @@ import (
 // including automatic encryption/decryption, request timeouts, and simplified APIs.
 type Client struct {
 	client         *clientv3.Client
-	crypto         secure.EncryptionProvider
+	crypto         secure.AES256GCM
+	requireBinding bool
 	requestTimeout time.Duration
 	endpoints      []string
 }
@@ -33,6 +35,10 @@ func NewClient(cfg *Config) (*Client, error) {
 	}
 	// checked here as well as in Validate, which this constructor does not call
 	if err := cfg.ValidateEnabled(); err != nil {
+		return nil, err
+	}
+
+	if err := cfg.validateEncryption(); err != nil {
 		return nil, err
 	}
 
@@ -71,7 +77,7 @@ func NewClient(cfg *Config) (*Client, error) {
 		endpoints:      cfg.Endpoints,
 	}
 
-	if cfg.EnableEncryption && len(cfg.EncryptionKey) > 0 {
+	if cfg.EnableEncryption {
 		hasher := sha256.New()
 		hasher.Write(cfg.EncryptionKey)
 		hashedKey := hasher.Sum(nil)
@@ -81,12 +87,57 @@ func NewClient(cfg *Config) (*Client, error) {
 			return nil, fmt.Errorf("failed to setup encryption: %w", err)
 		}
 		c.crypto = crypto
+		c.requireBinding = cfg.RequireKeyBinding
 	}
 
 	return c, nil
 }
 
-// PrepareValue prepares a value for writing
+// boundValuePrefix marks an encrypted value that is bound to its key. Values without it have the older format: nonce
+// and ciphertext, with a random nonce
+const boundValuePrefix = "\x00bpkv2\x00\x00"
+
+// valueAAD returns the data authenticated with a value, so that it cannot be decrypted under another key
+func valueAAD(key string) []byte {
+	return []byte(boundValuePrefix + key)
+}
+
+// PrepareKeyValue prepares a value for writing under key, which must be the full key name.
+// If encryption is enabled, the result can be decrypted only with DecodeKeyValue and the same key.
+func (c *Client) PrepareKeyValue(key string, value []byte) ([]byte, error) {
+	if c.crypto == nil {
+		return value, nil
+	}
+	encryptedValue, err := c.crypto.EncryptWithAAD(value, valueAAD(key))
+	if err != nil {
+		return nil, fmt.Errorf("failed to encrypt value: %w", err)
+	}
+	return append([]byte(boundValuePrefix), encryptedValue...), nil
+}
+
+// DecodeKeyValue decodes a value read from key, which must be the full key name.
+// Encrypted values that are not bound to a key are accepted unless RequireKeyBinding is set.
+func (c *Client) DecodeKeyValue(key string, value []byte) ([]byte, error) {
+	if c.crypto == nil {
+		return value, nil
+	}
+	encryptedValue, bound := bytes.CutPrefix(value, []byte(boundValuePrefix))
+	if !bound {
+		if c.requireBinding {
+			return nil, ErrValueNotBound
+		}
+		return c.DecodeValue(value)
+	}
+	decryptedValue, err := c.crypto.DecryptWithAAD(encryptedValue, valueAAD(key))
+	if err != nil {
+		return nil, fmt.Errorf("failed to decrypt value: %w", err)
+	}
+	return decryptedValue, nil
+}
+
+// PrepareValue prepares a value for writing, without binding it to its key
+//
+// Deprecated: use PrepareKeyValue. A value from PrepareValue can be copied to another key unnoticed.
 func (c *Client) PrepareValue(value []byte) ([]byte, error) {
 	if c.crypto != nil {
 		encryptedValue, err := c.crypto.Encrypt(value)
@@ -98,9 +149,14 @@ func (c *Client) PrepareValue(value []byte) ([]byte, error) {
 	return value, nil
 }
 
-// DecodeValue decodes a value for reading
+// DecodeValue decodes a value created by PrepareValue. It returns ErrValueBoundToKey for any other encrypted value
+//
+// Deprecated: use DecodeKeyValue, which reads both.
 func (c *Client) DecodeValue(value []byte) ([]byte, error) {
 	if c.crypto != nil {
+		if bytes.HasPrefix(value, []byte(boundValuePrefix)) {
+			return nil, ErrValueBoundToKey
+		}
 		decryptedValue, err := c.crypto.Decrypt(value)
 		if err != nil {
 			return nil, fmt.Errorf("failed to decrypt value: %w", err)
@@ -125,7 +181,7 @@ func (c *Client) Put(ctx context.Context, key string, value []byte, opts ...clie
 	}
 
 	var err error
-	value, err = c.PrepareValue(value)
+	value, err = c.PrepareKeyValue(key, value)
 	if err != nil {
 		return err
 	}
@@ -156,7 +212,7 @@ func (c *Client) Get(ctx context.Context, key string, opts ...clientv3.OpOption)
 		return nil, errors.New("key not found")
 	}
 
-	return c.DecodeValue(resp.Kvs[0].Value)
+	return c.DecodeKeyValue(string(resp.Kvs[0].Key), resp.Kvs[0].Value)
 }
 
 // GetMultiple retrieves multiple key-value pairs matching the given key pattern.
@@ -180,7 +236,7 @@ func (c *Client) GetMultiple(ctx context.Context, key string, opts ...clientv3.O
 
 	result := make(map[string][]byte)
 	for _, kv := range resp.Kvs {
-		result[string(kv.Key)], err = c.DecodeValue(kv.Value)
+		result[string(kv.Key)], err = c.DecodeKeyValue(string(kv.Key), kv.Value)
 		if err != nil {
 			return nil, err
 		}
@@ -405,7 +461,7 @@ func (c *Client) BulkPut(ctx context.Context, kvs map[string][]byte) error {
 
 	ops := make([]clientv3.Op, 0, len(kvs))
 	for k, v := range kvs {
-		value, err := c.PrepareValue(v)
+		value, err := c.PrepareKeyValue(k, v)
 		if err != nil {
 			return err
 		}
@@ -517,7 +573,7 @@ func (c *Client) GetWithRevision(ctx context.Context, key string, revision int64
 		return nil, errors.New("key not found")
 	}
 
-	return c.DecodeValue(resp.Kvs[0].Value)
+	return c.DecodeKeyValue(string(resp.Kvs[0].Key), resp.Kvs[0].Value)
 }
 
 // PutIfNotExists stores a key-value pair only if the key does not already exist.
@@ -534,7 +590,7 @@ func (c *Client) PutIfNotExists(ctx context.Context, key string, value []byte) (
 	}
 
 	var err error
-	value, err = c.PrepareValue(value)
+	value, err = c.PrepareKeyValue(key, value)
 	if err != nil {
 		return false, err
 	}
@@ -564,11 +620,11 @@ func (c *Client) CompareAndSwap(ctx context.Context, key string, oldValue, newVa
 		defer cancel()
 	}
 
-	oldValue, err := c.PrepareValue(oldValue)
+	oldValue, err := c.PrepareKeyValue(key, oldValue)
 	if err != nil {
 		return false, err
 	}
-	newValue, err = c.PrepareValue(newValue)
+	newValue, err = c.PrepareKeyValue(key, newValue)
 	if err != nil {
 		return false, err
 	}
@@ -605,7 +661,7 @@ func (c *Client) GetRange(ctx context.Context, start, end string) (map[string][]
 
 	result := make(map[string][]byte)
 	for _, kv := range resp.Kvs {
-		result[string(kv.Key)], err = c.DecodeValue(kv.Value)
+		result[string(kv.Key)], err = c.DecodeKeyValue(string(kv.Key), kv.Value)
 		if err != nil {
 			return nil, err
 		}

@@ -78,7 +78,8 @@ client, err := config.NewClient()
 | `DialKeepAliveTimeout` | `int`      | `10`                 | Keep-alive timeout (seconds)      |
 | `RequestTimeout`       | `int`      | `5`                  | Individual request timeout (secs) |
 | `EnableEncryption`     | `bool`     | `false`              | Enable client-side encryption     |
-| `EncryptionKey`        | `[]byte`   | `nil`                | 32-byte encryption key            |
+| `EncryptionKey`        | `[]byte`   | `nil`                | Encryption key; required if enabled |
+| `RequireKeyBinding`    | `bool`     | `false`              | Reject encrypted values in the old format |
 | `MaxCallSendMsgSize`   | `int`      | `2MB`                | Max message send size             |
 | `MaxCallRecvMsgSize`   | `int`      | `2MB`                | Max message receive size          |
 
@@ -118,8 +119,12 @@ client, err := config.NewClient()
 ```
 
 The exceptions are `Transaction`, `Watch` and `GetClient`, which give access to the raw etcd data: encrypt values with
-`PrepareValue` and decrypt them with `DecodeValue` yourself. Keys are never encrypted. `CompareAndSwap` does not work with
+`PrepareKeyValue` and decrypt them with `DecodeKeyValue` yourself, with the full key name. Keys are never encrypted. `CompareAndSwap` does not work with
 encryption ([#168](https://github.com/oddbit-project/blueprint/issues/168)).
+
+An encrypted value is bound to its key: it does not decrypt under another one. Values written by releases before v0.14.0
+are not bound, but can still be read. Write them again with the current release, then set `RequireKeyBinding` to reject
+values that are not bound. Someone with write access to etcd can still restore an older value of the same key.
 
 ## Core Operations
 
@@ -306,7 +311,7 @@ if resp.Succeeded {
 }
 ```
 
-`Transaction` does not encrypt. With encryption enabled, write with `PrepareValue`, or the values are stored in plaintext
+`Transaction` does not encrypt. With encryption enabled, write with `PrepareKeyValue`, or the values are stored in plaintext
 and `Get` fails to decrypt them. A comparison with a value never matches, since each encryption gives a different result;
 compare the revision instead:
 
@@ -315,11 +320,11 @@ current, err := client.GetClient().Get(ctx, "/app/version")
 if err != nil || len(current.Kvs) == 0 {
 	return err
 }
-version, err := client.DecodeValue(current.Kvs[0].Value)
+version, err := client.DecodeKeyValue("/app/version", current.Kvs[0].Value)
 if err != nil || string(version) != "v1" {
 	return err
 }
-newVersion, err := client.PrepareValue([]byte("v2"))
+newVersion, err := client.PrepareKeyValue("/app/version", []byte("v2"))
 if err != nil {
 	return err
 }

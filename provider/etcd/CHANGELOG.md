@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+Requires the next Blueprint core release (uses `AES256GCM.EncryptWithAAD`).
+
+### Security
+
+- Encrypted values are now bound to their key. Before, someone with write access to etcd could copy an encrypted value
+  to another key, and the client accepted it. This does not prevent restoring an older value of the same key.
+- `Validate()` and `NewClient` return `ErrMissingEncryptionKey` if encryption is enabled with an empty key. Before, the
+  client stored plaintext without an error.
+
+### Breaking changes
+
+- Encrypted values have a new format that earlier releases cannot read: upgrade all clients that share encrypted keys
+  together. Values in the old format can still be read, and get the new format when written again. They are not bound to
+  their key; after writing all values again, set the new `RequireKeyBinding` (`requireKeyBinding`) to reject the old
+  format.
+- `DecodeValue` returns `ErrValueBoundToKey` for values in the new format. Use `DecodeKeyValue`, for example for watch
+  events, and `PrepareKeyValue` instead of `PrepareValue`, for example in transactions. `PrepareValue` and `DecodeValue`
+  are deprecated.
+
+
 ## [v0.13.0] - 2026-12-22
 
 Requires Blueprint core v0.19.0.
