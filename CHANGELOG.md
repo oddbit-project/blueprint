@@ -17,6 +17,14 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+## [v0.21.0] - 2026-12-23
+
+### Module versions
+
+No provider is released with this version. Upgrading core also upgrades these modules, where an application uses them, to
+at least `provider/httpserver` v0.14.0, `provider/jwtprovider` v0.13.0, `provider/htpasswd` v0.12.0,
+`provider/hmacprovider` v0.12.0 and `provider/redis` v0.13.0: read their changelogs for breaking changes.
+
 ### Breaking changes
 
 - `db`: a `Grid` returns at most 1000 rows (`db.DefaultMaxLimit`), also through `Repository.QueryGrid`. Before, a query
