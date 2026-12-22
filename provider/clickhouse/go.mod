@@ -8,7 +8,7 @@ require (
 	github.com/doug-martin/goqu/v9 v9.27.1
 	github.com/google/uuid v1.6.0
 	github.com/jmoiron/sqlx v1.4.0
-	github.com/oddbit-project/blueprint v0.15.0
+	github.com/oddbit-project/blueprint v0.18.0
 	github.com/oddbit-project/gohan v0.3.0
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.43.0
