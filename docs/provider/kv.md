@@ -139,6 +139,7 @@ import (
 var _ kv.KV = (*redis.Client)(nil)
 var _ kv.AtomicSetter = (*redis.Client)(nil)
 var _ kv.AtomicUpdater = (*redis.Client)(nil)
+var _ kv.AtomicSwapper = (*redis.Client)(nil)
 
 func main() {
 	cfg := redis.NewConfig()
@@ -390,6 +391,19 @@ flight cannot restore a session deleted by a logout; with a backend that does no
 then writes, which leaves a short window. Implemented by the in-memory backend and by `*redis.Client`
 (Redis `SET ... XX`).
 
+### `AtomicSwapper` interface
+
+```go
+type AtomicSwapper interface {
+	CompareAndSwap(k string, old, v []byte, ttl time.Duration) (bool, error)
+}
+```
+
+Optional interface for backends that support an atomic compare-and-swap. `CompareAndSwap` stores `v` under `k` with
+`ttl` only if `k` exists with the value `old`, and returns `true` if the value was stored. The HTTP session store uses
+it to keep the changes of concurrent requests, such as a logout. Implemented by the in-memory backend and by
+`*redis.Client` (Lua script).
+
 ### `NewMemoryKV`
 
 ```go
@@ -397,7 +411,7 @@ func NewMemoryKV() KV
 ```
 
 Returns an in-memory `KV` backed by a `map[string]*record` protected by a `sync.RWMutex`. The returned value also
-implements `AtomicSetter` and `AtomicUpdater`. Every method of the in-memory implementation always returns a `nil` error.
+implements `AtomicSetter`, `AtomicUpdater` and `AtomicSwapper`. Every method of the in-memory implementation always returns a `nil` error.
 
 ## Notes
 

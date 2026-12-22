@@ -17,6 +17,16 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+### Security
+
+- **db/qb**: identifiers are escaped. A quote in a field, table or schema name, for example a map key passed to
+  `UpdateFields`, ended the quoted identifier and could change the statement. The new `SqlDialect.EscapeBackslash` is
+  for databases where a backslash in a quoted identifier is an escape character, such as ClickHouse.
+
+### Added
+
+- **kv**: optional `kv.AtomicSwapper` interface (`CompareAndSwap`), implemented by the in-memory backend.
+
 ## [v0.18.0] - 2026-12-22
 
 ### Module versions
