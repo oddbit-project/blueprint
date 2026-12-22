@@ -222,8 +222,9 @@ func (g *Generator) Compare(stored, current *DeviceFingerprint, strict bool) boo
 		// client can omit it on purpose, that is accepted only from the same network
 		sameNetwork := sameSubnet || (g.config.IncludeIPAddress && !g.config.UseIPSubnet &&
 			stored.IPAddress != "" && stored.IPAddress == current.IPAddress)
-		noTimezone := stored.Timezone == defaultTimezone || current.Timezone == defaultTimezone
-		if g.config.IncludeTimezone && !(noTimezone && sameNetwork) {
+		skipTimezone := sameNetwork &&
+			(stored.Timezone == defaultTimezone || current.Timezone == defaultTimezone)
+		if g.config.IncludeTimezone && !skipTimezone {
 			total++
 			if stored.Timezone == current.Timezone {
 				matches++
