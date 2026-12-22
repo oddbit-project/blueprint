@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-Requires the next Blueprint core release (uses `AES256GCM.EncryptWithAAD`).
+## [v0.14.0] - 2026-12-22
+
+Requires Blueprint core v0.20.0 (uses `AES256GCM.EncryptWithAAD`).
 
 ### Security
 

@@ -17,6 +17,28 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+## [v0.20.0] - 2026-12-22
+
+### Module versions
+
+A security release. Released together with core v0.20.0; etcd, httpserver and prometheus require it, the others work
+with earlier core releases:
+
+- `provider/etcd` v0.14.0: encrypted values are bound to their key, and encryption without a key is an error. **Earlier
+  releases cannot read values that this one encrypts: upgrade all clients that share encrypted keys together.**
+- `provider/httpserver` v0.14.0: `ValidateJSON` limits the request body to 10 MiB, session authentication no longer
+  exposes the session ID as `AuthIdentity.ID`, and the non-strict device fingerprint comparison no longer accepts every
+  device in a subnet.
+- `provider/s3` v0.13.0: `PresignPutObject` no longer ignores options, but returns an error. **Use
+  `PresignPutObjectHeaders` for uploads with options.**
+- `provider/jwtprovider` v0.13.0: `MaxUserSessions` and the single use of refreshed tokens hold under concurrency.
+  **Custom revocation backends must revoke atomically and report tokens that are already revoked.**
+- `provider/htpasswd` v0.12.0: the response time no longer reveals usernames, and `HashTypeCrypt` hashes can be verified
+  but not created.
+- `provider/prometheus` v0.13.0: requires httpserver v0.14.0.
+
+The other providers are not released and work with core v0.20.0 at their current versions.
+
 ### Security
 
 - `crypt/secure`: AES-256-GCM nonces are now fully random. They were a 4-byte random prefix and a counter that started at

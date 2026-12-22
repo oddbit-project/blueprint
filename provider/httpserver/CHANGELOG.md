@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.14.0] - 2026-12-22
+
+Requires Blueprint core v0.20.0, `provider/htpasswd` v0.12.0 and `provider/jwtprovider` v0.13.0, which carry security
+fixes.
+
 ### Security
 
 - `ValidateJSON` limits the request body to 10 MiB and responds with status 413 if it is larger. Change the limit with

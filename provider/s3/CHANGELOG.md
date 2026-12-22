@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.13.0] - 2026-12-22
+
+Requires Blueprint core v0.15.0 or later.
+
 ### Security
 
 - `PresignPutObject` returns `ErrPresignOptions` if options are given. Before, it ignored them without an error, so
