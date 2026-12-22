@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+
+- `ValidateUsername` rejects control characters, leading or trailing whitespace and a leading `#`, and
+  `AddUser` rejects line breaks in the hash. A username such as `"\nadmin"` was written as a separate
+  `admin` entry, which replaced that user's password when the file was read again.
+
 ### Breaking changes
 
 - Requires Go 1.27.5 (was 1.26.5), whose standard library fixes CVE-2026-97044, CVE-2026-97047,
