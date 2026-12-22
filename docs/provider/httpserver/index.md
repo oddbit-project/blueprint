@@ -202,7 +202,7 @@ type ServerConfig struct {
     WriteTimeout   int      `json:"writeTimeout"`    // Write timeout in seconds (default: 60)
     Debug          bool     `json:"debug"`           // Enable debug mode (default: false)
     ServerName     string   `json:"serverName"`      // Server name identifier (default: "http")
-    TrustedProxies []string `json:"trustedProxies"`  // List of trusted proxy IPs/CIDRs
+    TrustedProxies []string `json:"trustedProxies"`  // List of trusted proxy IPs/CIDRs (default: none, X-Forwarded-For is ignored)
     tlsProvider.ServerConfig                          // TLS configuration
 }
 ```

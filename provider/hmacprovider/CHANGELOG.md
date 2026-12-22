@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+
+- `Verify256` rejects a nonce that contains `:`. The signed input joins timestamp, nonce and content with
+  `:`, so the start of a captured request's content could be moved into the nonce, which replayed the
+  signature with a nonce the store had not seen. `Sign256` and the Python sample client use UUIDs and are
+  not affected; a client that generates its own nonces must not use `:` in them.
+
 ### Breaking changes
 
 - Requires Go 1.27.5 (was 1.26.5), whose standard library fixes CVE-2026-97044, CVE-2026-97047,

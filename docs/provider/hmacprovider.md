@@ -240,7 +240,7 @@ Verifies a secure HMAC-SHA256 signature with replay protection.
 - `data`: Input data to verify
 - `hash`: Hex-encoded HMAC signature
 - `timestamp`: RFC3339 timestamp from signing
-- `nonce`: UUID nonce from signing
+- `nonce`: UUID nonce from signing; a nonce containing `:` is rejected
 
 **Returns:**
 - `keyId`: Identifier of the key that validated the signature

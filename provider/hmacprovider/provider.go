@@ -230,6 +230,12 @@ func (h *HMACProvider) Verify256(data io.Reader, hash string, timestamp string, 
 		return "", false, errors.New("invalid request")
 	}
 
+	// ":" separates the fields in the MAC input: a nonce containing it could absorb the start of the
+	// signed content, giving the same MAC with a nonce that was never seen
+	if strings.Contains(nonce, ":") {
+		return "", false, ErrInvalidRequest
+	}
+
 	parts := strings.Split(hash, ".")
 	if len(parts) > 2 {
 		return "", false, ErrInvalidHashFormat
