@@ -11,6 +11,8 @@ on:
 env:
   CYCLONEDX_GOMOD_VERSION: 'v1.12.0'
   TRIVY_VERSION: 'v0.74.0'
+  # in a workspace, every SBOM would list the dependencies of all modules instead of its own
+  GOWORK: 'off'
 
 permissions:
   contents: read
@@ -74,21 +76,30 @@ jobs:
         with:
           version: ${{ env.TRIVY_VERSION }}
 
-      - name: Scan SBOM for Vulnerabilities
-        run: trivy sbom sbom.json --format table --severity CRITICAL,HIGH
+      - name: Scan SBOMs for Vulnerabilities
+        run: |
+          mkdir -p trivy-reports
+          trivy sbom sbom.json --format json --output trivy-reports/trivy-report.json
+          for sbom in sbom-providers/sbom-*.json; do
+            provider=$(basename "$sbom" .json)
+            trivy sbom "$sbom" --format json --output "trivy-reports/trivy-report-${provider#sbom-}.json"
+          done
 
-      - name: Save Trivy Report
-        run: trivy sbom sbom.json --format json --output trivy-report.json
-
-      - name: Upload Trivy Report
+      - name: Upload Trivy Reports
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: trivy-report
-          path: trivy-report.json
+          path: trivy-reports/
 
       - name: Enforce Vulnerability Policy
         run: |
-          trivy sbom sbom.json --exit-code 1 --severity CRITICAL,HIGH
+          # scan all modules before failing
+          failed=0
+          for sbom in sbom.json sbom-providers/sbom-*.json; do
+            echo "== $sbom"
+            trivy sbom "$sbom" --exit-code 1 --severity CRITICAL,HIGH || failed=1
+          done
+          exit $failed
 
   # separate, so that only this job, which runs no third-party code, can write to the repository
   release:
@@ -109,9 +120,11 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           zip -j sbom-providers.zip sbom-providers/*.json
+          zip -j trivy-report-providers.zip trivy-report/trivy-report-*.json
           # only a core release can become the latest one
           latest=false
           case "$TAG" in v*) latest=true ;; esac
           gh release view "$TAG" >/dev/null 2>&1 ||
             gh release create "$TAG" --verify-tag --title "$TAG" --notes "" --latest="$latest"
-          gh release upload "$TAG" sbom-core/sbom.json sbom-providers.zip trivy-report/trivy-report.json --clobber
+          gh release upload "$TAG" sbom-core/sbom.json sbom-providers.zip \
+            trivy-report/trivy-report.json trivy-report-providers.zip --clobber
