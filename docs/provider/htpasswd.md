@@ -177,6 +177,9 @@ err := htpasswd.ValidateUsername("alice") // Valid
 err = htpasswd.ValidateUsername("") // Not valid - empty
 err = htpasswd.ValidateUsername("user:name") // Not valid - contains colon
 err = htpasswd.ValidateUsername(string(make([]byte, 256))) // Not valid > 255 bytes
+err = htpasswd.ValidateUsername("user\nname") // Not valid - control character
+err = htpasswd.ValidateUsername(" alice") // Not valid - surrounding whitespace
+err = htpasswd.ValidateUsername("#alice") // Not valid - reads back as a comment
 
 // Password validation  
 err = htpasswd.ValidatePassword("secret123") // Valid

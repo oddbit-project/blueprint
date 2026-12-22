@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -122,6 +123,11 @@ func (c *Container) AddUser(username, hash string) error {
 
 	if err := ValidatePassword(hash); err != nil {
 		return err
+	}
+
+	// a line break would start a new entry in the serialized file
+	if strings.ContainsAny(hash, "\r\n") {
+		return fmt.Errorf("hash cannot contain line breaks")
 	}
 
 	c.entries[username] = &Entry{
@@ -252,6 +258,19 @@ func ValidateUsername(username string) error {
 	// Check for valid UTF-8 encoding
 	if !utf8.ValidString(username) {
 		return fmt.Errorf("username must be valid UTF-8")
+	}
+
+	// Control characters include line breaks, which would inject entries into the serialized file
+	if strings.ContainsFunc(username, unicode.IsControl) {
+		return fmt.Errorf("username cannot contain control characters")
+	}
+
+	// Read trims entries and skips comments, so these names would not survive a reload
+	if strings.TrimSpace(username) != username {
+		return fmt.Errorf("username cannot have leading or trailing whitespace")
+	}
+	if strings.HasPrefix(username, "#") {
+		return fmt.Errorf("username cannot start with #")
 	}
 
 	return nil
