@@ -18,8 +18,8 @@ fixes.
   `MaxJSONBodySize`; a negative size disables it.
 - With session authentication, `AuthIdentity.ID` no longer holds the session ID, which is a credential.
 - The non-strict device fingerprint comparison no longer accepts every device in the same subnet: the user agent and,
-  if configured, the timezone and location must match too. The timezone is compared only if both requests sent an
-  `X-Timezone` header other than `UTC`.
+  if configured, the timezone and location must match too. A request without an
+  `X-Timezone` header is still accepted from the same subnet (or address, if subnets are not used).
 
 ### Breaking changes
 

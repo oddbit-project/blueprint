@@ -218,8 +218,12 @@ func (g *Generator) Compare(stored, current *DeviceFingerprint, strict bool) boo
 			}
 		}
 
-		// Browsers do not send the timezone themselves, so requests of one device can come with and without it
-		if g.config.IncludeTimezone && stored.Timezone != defaultTimezone && current.Timezone != defaultTimezone {
+		// Browsers do not send the timezone themselves, so requests of one device can come with and without it. As a
+		// client can omit it on purpose, that is accepted only from the same network
+		sameNetwork := sameSubnet || (g.config.IncludeIPAddress && !g.config.UseIPSubnet &&
+			stored.IPAddress != "" && stored.IPAddress == current.IPAddress)
+		noTimezone := stored.Timezone == defaultTimezone || current.Timezone == defaultTimezone
+		if g.config.IncludeTimezone && !(noTimezone && sameNetwork) {
 			total++
 			if stored.Timezone == current.Timezone {
 				matches++

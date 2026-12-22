@@ -29,6 +29,17 @@ func TestCompareNonStrictSubnet(t *testing.T) {
 	assert.True(t, g.Compare(stored, with(func(d *DeviceFingerprint) { d.Timezone = defaultTimezone }), false))
 	assert.False(t, g.Compare(stored, with(func(d *DeviceFingerprint) { d.Timezone, d.UserAgent = defaultTimezone, "other" }), false))
 
+	// without the timezone, the address must match
+	exact := &Config{IncludeUserAgent: true, IncludeTimezone: true, IncludeIPAddress: true}
+	noTimezone := func(ip string) *DeviceFingerprint {
+		return with(func(d *DeviceFingerprint) { d.Timezone, d.IPAddress = defaultTimezone, ip })
+	}
+	stored.IPAddress = "10.0.0.1"
+	assert.True(t, NewGenerator(exact).Compare(stored, noTimezone("10.0.0.1"), false))
+	assert.False(t, NewGenerator(exact).Compare(stored, noTimezone("10.0.0.2"), false))
+	noIP := &Config{IncludeUserAgent: true, IncludeTimezone: true}
+	assert.False(t, NewGenerator(noIP).Compare(stored, noTimezone("10.0.0.1"), false))
+
 	// nothing else to compare
 	g = NewGenerator(&Config{IncludeIPAddress: true, UseIPSubnet: true, IncludeAcceptHeaders: true})
 	assert.True(t, g.Compare(stored, with(func(d *DeviceFingerprint) { d.AcceptLang = "pt" }), false))
