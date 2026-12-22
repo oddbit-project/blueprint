@@ -156,10 +156,9 @@ func NewServer(cfg *ServerConfig, logger *log.Logger) (*Server, error) {
 	}
 	router := NewRouter(cfg.ServerName, cfg.Debug, logger)
 
-	if len(cfg.TrustedProxies) > 0 {
-		if err = router.SetTrustedProxies(cfg.TrustedProxies); err != nil {
-			return nil, err
-		}
+	// always set, as gin trusts every peer by default; an empty list trusts none
+	if err = router.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		return nil, err
 	}
 
 	result := &Server{

@@ -17,8 +17,40 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+## [v0.18.0] - 2026-12-22
+
+### Module versions
+
+A security release. Released together with core v0.18.0; each requires core v0.18.0, except htpasswd, which does not use core:
+
+- `provider/clickhouse` v0.13.0: datasets are always rendered with the ClickHouse dialect, which fixes an
+  SQL injection through datasets built with another dialect, including `Grid.Build(nil, ...)`.
+- `provider/htpasswd` v0.10.0: usernames and hashes that would inject entries into the file are rejected.
+- `provider/hmacprovider` v0.11.0: nonces that contain `:` are rejected, which fixes a signature replay.
+- `provider/httpserver` v0.12.0: a logout is no longer undone by a request still running, and an empty
+  `trustedProxies` trusts no proxy. **Services behind a reverse proxy must set `trustedProxies` before
+  upgrading.** It requires the new hmacprovider and htpasswd.
+- `provider/redis` v0.12.0: adds `Client.SetXX`, which the session fix uses.
+
+All of them include breaking changes; see each provider's changelog. The other providers are not released
+and work with core v0.18.0 at their current versions. An application that uses `provider/prometheus`
+together with `provider/httpserver` should require httpserver v0.12.0 itself.
+
+### Added
+
+- **kv**: optional `kv.AtomicUpdater` interface (`SetXX`, set only if the key exists), implemented by the
+  in-memory backend.
+
 ### Security
 
+- **db.Grid**: `Build(nil, ...)` on a grid from `repository.Grid()` uses the repository's dialect instead of
+  goqu's default one, which does not escape backslashes for ClickHouse. For a grid created with `NewGrid`,
+  set the dialect with the new `Grid.WithDialect`.
+- **github.com/doug-martin/goqu/v9**: upgraded from v9.19.0 to v9.27.1, which renders nested datasets with
+  the dialect of the enclosing query. The provider modules that list goqu get the same version.
+- **github.com/grpc-ecosystem/grpc-gateway/v2**: upgraded from v2.27.3 to v2.29.0, fixing CVE-2026-37236 (access
+  control bypass via the X-HTTP-Method-Override header; rated CRITICAL). It is an indirect dependency, used by
+  the etcd client only for its API definitions. `provider/etcd` gets it with its next release.
 - **github.com/klauspost/compress**: upgraded from v1.18.7 to v1.20.2, fixing CVE-2026-116591 (panic on
   two-block frames). It is an indirect dependency.
 - **github.com/andybalholm/brotli**: upgraded from v1.2.0 to v1.2.7, fixing CVE-2026-111497 (excessive

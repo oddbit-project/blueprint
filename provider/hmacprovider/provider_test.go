@@ -551,3 +551,20 @@ func BenchmarkVerify256(b *testing.B) {
 		}
 	}
 }
+
+func TestVerify256RejectsShiftedNonce(t *testing.T) {
+	provider := createTestHMACProvider(t, keyNames[0], WithNonceStore(newMockNonceStore()))
+
+	hash, timestamp, nonce, err := provider.Sign256(keyNames[0], strings.NewReader(`{"a":{"b":1}}`))
+	require.NoError(t, err)
+
+	// same MAC input as the signed request, split differently between nonce and content
+	_, valid, err := provider.Verify256(strings.NewReader(`{"b":1}}`), hash, timestamp, nonce+`:{"a"`)
+	assert.ErrorIs(t, err, ErrInvalidRequest)
+	assert.False(t, valid)
+
+	// the original request is still accepted
+	_, valid, err = provider.Verify256(strings.NewReader(`{"a":{"b":1}}`), hash, timestamp, nonce)
+	assert.NoError(t, err)
+	assert.True(t, valid)
+}

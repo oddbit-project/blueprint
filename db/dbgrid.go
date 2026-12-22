@@ -25,6 +25,7 @@ type GridFilterFunc func(lookupValue any) (any, error)
 
 type Grid struct {
 	tableName  string
+	dialect    goqu.DialectWrapper // used by Build when no base query is given
 	spec       *fieldSpec
 	filterFunc map[string]GridFilterFunc // filtering functions to translate GridQuery filter values to db values, eg: field:yes -> field:true
 }
@@ -90,6 +91,7 @@ func (g *GridQuery) Page(page, itemsPerPage int) {
 }
 
 // NewGrid create a new grid
+// Build(nil, ...) renders with goqu's default dialect; use WithDialect to change it
 func NewGrid(tableName string, record any) (*Grid, error) {
 	spec, err := getFieldSpec(record)
 	if err != nil {
@@ -97,9 +99,16 @@ func NewGrid(tableName string, record any) (*Grid, error) {
 	}
 	return &Grid{
 		tableName:  tableName,
+		dialect:    goqu.Dialect("default"),
 		spec:       spec,
 		filterFunc: make(map[string]GridFilterFunc),
 	}, nil
+}
+
+// WithDialect sets the dialect used by Build when no base query is given
+func (grid *Grid) WithDialect(dialect goqu.DialectWrapper) *Grid {
+	grid.dialect = dialect
+	return grid
 }
 
 // AddFilterFunc register a new filtering function
@@ -184,7 +193,7 @@ func (grid *Grid) ValidQuery(query *GridQuery) error {
 
 func (grid *Grid) Build(qry *goqu.SelectDataset, args *GridQuery) (*goqu.SelectDataset, error) {
 	if qry == nil {
-		qry = goqu.Select().From(grid.tableName)
+		qry = grid.dialect.From(grid.tableName)
 	}
 
 	// process filters

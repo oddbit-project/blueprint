@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 	"github.com/doug-martin/goqu/v9"
 	"github.com/oddbit-project/blueprint/db"
 	"github.com/stretchr/testify/assert"
@@ -114,6 +115,102 @@ func TestDialectEscapesBackslash(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Empty(t, args)
 	assert.Equal(t, `SELECT * FROM "t" WHERE ("name" = 'x\\'' OR 1=1 --')`, sqlQry)
+}
+
+// captureConn records the SQL text sent to the server
+type captureConn struct {
+	driver.Conn
+	sql string
+}
+
+func (c *captureConn) Select(_ context.Context, _ any, query string, _ ...any) error {
+	c.sql = query
+	return nil
+}
+
+func (c *captureConn) Exec(_ context.Context, query string, _ ...any) error {
+	c.sql = query
+	return nil
+}
+
+func (c *captureConn) QueryRow(_ context.Context, query string, _ ...any) driver.Row {
+	c.sql = query
+	return nopRow{}
+}
+
+type nopRow struct{ driver.Row }
+
+func (nopRow) ScanStruct(any) error { return nil }
+
+func TestRepositoryEscapesForeignDialect(t *testing.T) {
+	const payload = `x\' OR 1=1 --`
+	const escaped = `'x\\'' OR 1=1 --'`
+	conn := &captureConn{}
+	repo := NewRepository(context.Background(), conn, "t")
+	var rows []TestRecord
+
+	qry := goqu.From("t").Where(goqu.C("name").Eq(payload))
+	assert.NoError(t, repo.Fetch(qry, &rows))
+	assert.Contains(t, conn.sql, escaped)
+	assert.NoError(t, repo.FetchOne(qry, &TestRecord{}))
+	assert.Contains(t, conn.sql, escaped)
+	assert.NoError(t, repo.Exec(qry))
+	assert.Contains(t, conn.sql, escaped)
+	assert.NoError(t, repo.Delete(goqu.Delete("t").Where(goqu.C("name").Eq(payload))))
+	assert.Contains(t, conn.sql, escaped)
+}
+
+func TestRepositoryEscapesNestedDatasets(t *testing.T) {
+	bad := func() *goqu.SelectDataset {
+		return goqu.From("u").Select("id").Where(goqu.C("name").Eq(`x\' OR 1=1 --`))
+	}
+	tests := map[string]*goqu.SelectDataset{
+		"subquery in where": goqu.From("t").Where(goqu.C("id").In(bad())),
+		"subquery in from":  goqu.From(bad().As("s")),
+		"join":              goqu.From("t").Join(bad().As("s"), goqu.On(goqu.I("s.id").Eq(goqu.I("t.id")))),
+		"cte":               goqu.From("s").With("s", bad()),
+		"union":             goqu.From("t").Select("id").UnionAll(bad()),
+	}
+	for name, qry := range tests {
+		t.Run(name, func(t *testing.T) {
+			conn := &captureConn{}
+			repo := NewRepository(context.Background(), conn, "t")
+			var rows []TestRecord
+			assert.NoError(t, repo.Fetch(qry, &rows))
+			assert.Contains(t, conn.sql, `'x\\'' OR 1=1 --'`)
+			conn.sql = ""
+			assert.NoError(t, repo.FetchOne(qry, &TestRecord{}))
+			assert.Contains(t, conn.sql, `'x\\'' OR 1=1 --'`)
+			conn.sql = ""
+			assert.NoError(t, repo.Exec(qry))
+			assert.Contains(t, conn.sql, `'x\\'' OR 1=1 --'`)
+		})
+	}
+	t.Run("delete", func(t *testing.T) {
+		conn := &captureConn{}
+		repo := NewRepository(context.Background(), conn, "t")
+		assert.NoError(t, repo.Delete(goqu.Delete("t").Where(goqu.C("id").In(bad()))))
+		assert.Contains(t, conn.sql, `'x\\'' OR 1=1 --'`)
+	})
+}
+
+func TestRepositoryGridNilQueryUsesDialect(t *testing.T) {
+	type gridRecord struct {
+		Name string `db:"name" json:"name" grid:"filter,search"`
+	}
+	grid, err := NewRepository(context.Background(), nil, "t").Grid(&gridRecord{})
+	assert.NoError(t, err)
+
+	qry, err := grid.Build(nil, &db.GridQuery{
+		SearchType:   db.SearchStart,
+		SearchText:   `y\' OR 1=1 --`,
+		FilterFields: map[string]any{"name": `x\' OR 1=1 --`},
+	})
+	assert.NoError(t, err)
+	sqlQry, _, err := qry.ToSQL()
+	assert.NoError(t, err)
+	assert.Contains(t, sqlQry, `'x\\'' OR 1=1 --'`)
+	assert.Contains(t, sqlQry, `'y\\'' OR 1=1 --%'`)
 }
 
 func TestRepositoryRejectsInvalidIdentifier(t *testing.T) {

@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.13.0] - 2026-12-22
+
+Requires Blueprint core v0.18.0 (uses `Grid.WithDialect`).
+
+### Security
+
+- `Fetch`, `FetchOne`, `Exec` and `Delete` always render the dataset with the ClickHouse dialect. A dataset
+  built with another dialect, such as `goqu.From(...)` or `Grid.Build(nil, ...)`, did not escape
+  backslashes, so a value could end its string literal and inject SQL.
+- goqu is upgraded from v9.19.0 to v9.27.1, which renders subqueries, CTEs, joins and unions with the
+  dialect of the enclosing query, so their values are escaped too.
+- `repository.Grid()` returns a grid that uses the ClickHouse dialect in `Build(nil, ...)`.
+
 ### Breaking changes
 
 - Requires Go 1.27.5 (was 1.26.5), whose standard library fixes CVE-2026-97044, CVE-2026-97047,

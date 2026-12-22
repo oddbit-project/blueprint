@@ -230,6 +230,9 @@ func (c *Client) Close() error {
 	return c.Conn.Close()
 }
 
+// dialectName is the goqu and qb dialect registered by this package
+const dialectName = "clickhouse"
+
 func DialectOptions() *goqu.SQLDialectOptions {
 	do := goqu.DefaultDialectOptions()
 	do.PlaceHolderFragment = []byte("?")
@@ -240,6 +243,6 @@ func DialectOptions() *goqu.SQLDialectOptions {
 }
 
 func init() {
-	goqu.RegisterDialect("clickhouse", DialectOptions())
-	db.RegisterDialect("clickhouse", qb.DefaultSqlDialect())
+	goqu.RegisterDialect(dialectName, DialectOptions())
+	db.RegisterDialect(dialectName, qb.DefaultSqlDialect())
 }

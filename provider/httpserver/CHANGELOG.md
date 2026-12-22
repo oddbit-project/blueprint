@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.12.0] - 2026-12-22
+
+Requires Blueprint core v0.18.0 (uses `kv.AtomicUpdater`). Requires `provider/hmacprovider` v0.11.0 and
+`provider/htpasswd` v0.10.0, which carry security fixes, and `provider/jwtprovider` v0.9.0.
+
+### Security
+
+- An empty `trustedProxies` (the default) now trusts no proxy. It used to leave gin's default, which trusts
+  every peer, so any client could set its own `ClientIP()` with `X-Forwarded-For` or `X-Real-IP`, bypass the
+  per-IP rate limiter and forge the address in the logs. **Behind a reverse proxy, set `trustedProxies` to
+  the proxy's addresses**; otherwise `ClientIP()` is the proxy's address, and all its clients share one rate
+  limit.
+- A request still running when its session was deleted no longer restores the session. The middleware and
+  `Store.Get` wrote the session back unconditionally, so an old cookie could work again after `Clear` or
+  `Regenerate`. They now use the new `Store.Update`, which saves only a session that still exists. The check
+  is atomic with the in-memory store and with a `provider/redis` client that has `SetXX`; with other KV
+  backends, implement `kv.AtomicUpdater` to close the remaining short window. A custom `SessionStore` is
+  protected only if it implements the new optional `SessionUpdater` interface.
+
 ### Fixed
 
 - The `Server.Start` doc comment's example passed the application context to `Shutdown` in a destructor.
@@ -15,6 +34,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Breaking changes
 
+- **Services behind a reverse proxy must set `trustedProxies`** to the proxy's addresses. An empty list now
+  trusts no proxy, so `ClientIP()` returns the proxy's address, and the per-IP rate limiter counts all
+  clients as one (see Security above).
 - Requires Go 1.27.5 (was 1.26.5), whose standard library fixes CVE-2026-97044, CVE-2026-97047,
   CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053.
 

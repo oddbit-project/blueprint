@@ -5,6 +5,7 @@ package htpasswd
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 )
 
@@ -301,16 +302,13 @@ func TestNullBytes(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := container.AddUser(tc.username, tc.password)
-			// NOTE: Current implementation allows null bytes since they are valid UTF-8
-			// This test documents the current behavior - null bytes are NOT rejected
-			if err != nil {
-				t.Logf("Unexpected error (null bytes should be allowed): %v", err)
+			// null bytes are rejected in usernames and allowed in the hash
+			rejected := strings.ContainsRune(tc.username, 0)
+			if (err != nil) != rejected {
+				t.Fatalf("unexpected result: %v", err)
 			}
-			// Test that the user was actually added successfully
-			if tc.username != string([]byte{0x00}) { // Skip empty username case
-				if !container.UserExists(tc.username) {
-					t.Errorf("User with null bytes should exist but doesn't")
-				}
+			if container.UserExists(tc.username) == rejected {
+				t.Errorf("UserExists(%q) = %v", tc.username, !rejected)
 			}
 		})
 	}
@@ -340,19 +338,17 @@ func TestControlCharacters(t *testing.T) {
 		t.Run("username with "+cc.name, func(t *testing.T) {
 			username := "user" + string([]byte{cc.char}) + "name"
 			err := container.AddUser(username, "password")
-			// Note: Current implementation allows all control characters including null
-			// Only colon is explicitly rejected by current validation
-			if err != nil {
-				t.Logf("Control character %s rejected: %v", cc.name, err)
+			if err == nil {
+				t.Fatalf("Should reject username with %s", cc.name)
 			}
 		})
 
 		t.Run("password with "+cc.name, func(t *testing.T) {
 			password := "pass" + string([]byte{cc.char}) + "word"
 			err := container.AddUser("username"+cc.name, password)
-			// Note: Current implementation allows all control characters including null
-			if err != nil {
-				t.Logf("Control character %s in password rejected: %v", cc.name, err)
+			lineBreak := cc.char == '\n' || cc.char == '\r'
+			if (err != nil) != lineBreak {
+				t.Fatalf("hash with %s: unexpected result: %v", cc.name, err)
 			}
 		})
 	}
@@ -361,8 +357,9 @@ func TestControlCharacters(t *testing.T) {
 	t.Run("multiple control characters in username", func(t *testing.T) {
 		username := string([]byte{0x01, 0x02, 0x03, 0x04}) + "user"
 		err := container.AddUser(username, "password")
-		// Current implementation may allow these
-		_ = err // Just test that it doesn't crash
+		if err == nil {
+			t.Fatal("Should reject username with control characters")
+		}
 	})
 
 	// Test high-bit control characters (0x80-0x9F)
@@ -376,6 +373,38 @@ func TestControlCharacters(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestEntryInjection(t *testing.T) {
+	container := NewContainer()
+	if err := container.AddUserPassword("admin", "real"); err != nil {
+		t.Fatal(err)
+	}
+
+	// each of these would be reloaded as admin, or dropped as a comment
+	for _, name := range []string{"\nadmin", "\radmin", " admin", "admin ", "\u00a0admin", "#admin"} {
+		if err := container.AddUserPassword(name, "evil"); err == nil {
+			t.Errorf("Should reject username %q", name)
+		}
+	}
+	if err := container.AddUserWithHash("bob", "x\nadmin:evil", HashTypePlain); err == nil {
+		t.Error("Should reject a line break in a plain password")
+	}
+
+	var buf bytes.Buffer
+	if err := container.Write(&buf); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := NewFromReader(&buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.Count() != 1 {
+		t.Errorf("expected 1 entry, got %d", reloaded.Count())
+	}
+	if ok, _ := reloaded.VerifyUser("admin", "real"); !ok {
+		t.Error("admin password changed after reload")
+	}
 }
 
 func TestFileOperations(t *testing.T) {

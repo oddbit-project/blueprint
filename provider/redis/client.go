@@ -171,6 +171,13 @@ func (c *Client) SetNX(key string, value []byte, ttl time.Duration) (bool, error
 	return c.Redis.SetNX(ctx, c.Key(key), value, ttl).Result()
 }
 
+// SetXX sets a value with custom TTL only if the key already exists; returns true if the key was set
+func (c *Client) SetXX(key string, value []byte, ttl time.Duration) (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
+	defer cancel()
+	return c.Redis.SetXX(ctx, c.Key(key), value, ttl).Result()
+}
+
 // Delete removes a key
 func (c *Client) Delete(key string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)

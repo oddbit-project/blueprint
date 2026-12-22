@@ -22,6 +22,12 @@ type AtomicSetter interface {
 	SetNX(k string, v []byte, ttl time.Duration) (bool, error)
 }
 
+// AtomicUpdater is implemented by KV backends that support an atomic set-if-exists operation
+type AtomicUpdater interface {
+	// SetXX sets a key value with ttl only if the key already exists; returns true if the key was set
+	SetXX(k string, v []byte, ttl time.Duration) (bool, error)
+}
+
 type record struct {
 	data    []byte
 	created time.Time
@@ -87,6 +93,21 @@ func (mkv *memkv) SetNX(k string, v []byte, ttl time.Duration) (bool, error) {
 	mkv.m.Lock()
 	defer mkv.m.Unlock()
 	if r, ok := mkv.data[k]; ok && !r.expired(time.Now()) {
+		return false, nil
+	}
+	mkv.data[k] = &record{
+		data:    v,
+		created: time.Now(),
+		ttl:     ttl,
+	}
+	return true, nil
+}
+
+// SetXX sets a key value with ttl only if the key exists and is not expired
+func (mkv *memkv) SetXX(k string, v []byte, ttl time.Duration) (bool, error) {
+	mkv.m.Lock()
+	defer mkv.m.Unlock()
+	if r, ok := mkv.data[k]; !ok || r.expired(time.Now()) {
 		return false, nil
 	}
 	mkv.data[k] = &record{

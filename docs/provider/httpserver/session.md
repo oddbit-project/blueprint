@@ -184,6 +184,11 @@ for an expired session (matched with `errors.Is`): the middleware treats those t
 warning for any other error (see [Unreadable Sessions](#unreadable-sessions)). A store that returns, say,
 `sql.ErrNoRows` for an unknown ID would log one warning per request carrying an unknown cookie.
 
+A custom store should also implement the optional `session.SessionUpdater` interface. Its
+`Update(id, session)` saves the session only if it still exists, atomically, and returns
+`session.ErrSessionNotFound` otherwise. Without it the middleware saves with `Set` after each request, so a
+request that is still running can restore a session deleted by a logout.
+
 `ManagerWithStore()` accepts any `SessionStore` implementation:
 
 ```go

@@ -73,6 +73,7 @@ func main() {
     }
     
     // Build the query
+    // (nil uses the grid dialect: the one of the repository, or the one set with grid.WithDialect)
     statement, err := grid.Build(nil, query)
     if err != nil {
         log.Fatal(err)
