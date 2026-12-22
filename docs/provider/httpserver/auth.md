@@ -32,7 +32,7 @@ All authentication providers store a unified `AuthIdentity` in the gin context a
 ```go
 type AuthIdentity struct {
     Method string // "jwt", "hmac", "basic", "session", "token"
-    ID     string // User/entity identifier
+    ID     string // User/entity identifier; empty for sessions unless the identity has a GetID() string method
     Extra  any    // Provider-specific data (e.g., JWT claims, session identity)
 }
 

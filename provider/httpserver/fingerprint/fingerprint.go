@@ -27,6 +27,9 @@ type DeviceFingerprint struct {
 	CreatedAt   int64  `json:"created_at"`
 }
 
+// defaultTimezone is used for requests without X-Timezone header
+const defaultTimezone = "UTC"
+
 // Config holds configuration for device fingerprinting
 type Config struct {
 	// IncludeUserAgent determines if User-Agent header should be included
@@ -145,7 +148,7 @@ func (g *Generator) Generate(c *gin.Context) *DeviceFingerprint {
 	if g.config.IncludeTimezone {
 		timezone := c.GetHeader("X-Timezone")
 		if timezone == "" {
-			timezone = "UTC" // Default if not provided
+			timezone = defaultTimezone
 		}
 		fingerprint.Timezone = timezone
 		components = append(components, "tz:"+timezone)
@@ -193,10 +196,14 @@ func (g *Generator) Compare(stored, current *DeviceFingerprint, strict bool) boo
 
 	// In non-strict mode, allow some flexibility
 	if !strict {
-		// Allow IP subnet changes if configured
+		// The IP address may change within the subnet; a shared subnet alone does not identify a device
+		sameSubnet := false
 		if g.config.UseIPSubnet && g.config.IncludeIPAddress {
 			if stored.IPSubnet != "" && current.IPSubnet != "" {
-				return stored.IPSubnet == current.IPSubnet
+				if stored.IPSubnet != current.IPSubnet {
+					return false
+				}
+				sameSubnet = true
 			}
 		}
 
@@ -211,7 +218,8 @@ func (g *Generator) Compare(stored, current *DeviceFingerprint, strict bool) boo
 			}
 		}
 
-		if g.config.IncludeTimezone {
+		// Browsers do not send the timezone themselves, so requests of one device can come with and without it
+		if g.config.IncludeTimezone && stored.Timezone != defaultTimezone && current.Timezone != defaultTimezone {
 			total++
 			if stored.Timezone == current.Timezone {
 				matches++
@@ -225,8 +233,13 @@ func (g *Generator) Compare(stored, current *DeviceFingerprint, strict bool) boo
 			}
 		}
 
+		// Without other components to compare, the subnet decides
+		if total == 0 {
+			return sameSubnet
+		}
+
 		// Require at least 70% match for non-strict comparison
-		return total > 0 && float64(matches)/float64(total) >= 0.7
+		return float64(matches)/float64(total) >= 0.7
 	}
 
 	return false

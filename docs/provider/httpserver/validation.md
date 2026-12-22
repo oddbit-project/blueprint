@@ -64,6 +64,17 @@ type UserRequest struct {
 - `omitempty` - Skip validation if empty
 - `securepassword` - Custom Blueprint validator for secure passwords
 
+### Body Size Limit
+
+`ValidateJSON` responds with status 413 if the request body is larger than 10 MiB. `ServerConfig.MaxJSONBodySize` changes
+the limit for a server, and the `MaxJSONBodySize` middleware for some routes:
+
+```go
+server.Route().POST("/login", httpserver.MaxJSONBodySize(4096), loginHandler)
+```
+
+A negative size disables the limit. Handlers that read the body in another way have no limit.
+
 ### Custom Validation with Validator Interface
 
 Implement the `Validator` interface to add custom validation logic:

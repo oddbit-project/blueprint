@@ -230,7 +230,6 @@ func debugSessionStorage(c *gin.Context) {
     sess := session.Get(c)
     
     log.Info("Session info",
-        "id", sess.ID,
         "created", sess.Created,
         "lastAccessed", sess.LastAccessed,
         "values", sess.Values)

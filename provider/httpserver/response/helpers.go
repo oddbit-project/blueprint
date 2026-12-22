@@ -91,6 +91,24 @@ func Http400(ctx *gin.Context, message string) {
 	ctx.AbortWithStatus(http.StatusBadRequest)
 }
 
+// Http413 generates a 413 Request Entity Too Large response with logging
+func Http413(ctx *gin.Context) {
+	log.RequestWarn(ctx, "Request body too large", map[string]interface{}{
+		"status": http.StatusRequestEntityTooLarge,
+	})
+
+	if request.IsJSONRequest(ctx) {
+		ctx.AbortWithStatusJSON(http.StatusRequestEntityTooLarge, JSONResponseError{
+			Success: false,
+			Error: ErrorDetail{
+				Message: http.StatusText(http.StatusRequestEntityTooLarge),
+			},
+		})
+		return
+	}
+	ctx.AbortWithStatus(http.StatusRequestEntityTooLarge)
+}
+
 // Http429 generates a 429 Too many requests
 func Http429(ctx *gin.Context) {
 	// Log the forbidden access attempt

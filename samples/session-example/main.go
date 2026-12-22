@@ -88,7 +88,7 @@ func main() {
 
 		// Render response
 		c.HTML(http.StatusOK, "index.html", gin.H{
-			"sessionID": sess.ID,
+			"sessionID": sess.ID[:8] + "...", // the full ID is a credential
 			"visits":    visits,
 			"lastVisit": lastVisit,
 			"created":   sess.Created.Format(time.RFC1123),
