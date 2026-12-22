@@ -619,12 +619,32 @@ func testPresignedURLs(t *testing.T, ctx context.Context, client *Client) {
 
 		// Test with options
 		putObjectKeyWithOptions := generateTestObjectKey()
-		presignedURL, err = bucket.PresignPutObject(ctx, putObjectKeyWithOptions, expiry, ObjectOptions{
-			ContentType: "text/plain",
-		})
-		assert.NoError(t, err, "Should generate presigned PUT URL with options successfully")
-		assert.NotEmpty(t, presignedURL, "Presigned PUT URL with options should not be empty")
+		opts := ObjectOptions{ContentType: "text/plain", CacheControl: "no-store"}
+		_, err = bucket.PresignPutObject(ctx, putObjectKeyWithOptions, expiry, opts)
+		assert.ErrorIs(t, err, ErrPresignOptions)
+
+		presignedURL, headers, err := bucket.PresignPutObjectHeaders(ctx, putObjectKeyWithOptions, expiry, opts)
+		require.NoError(t, err, "Should generate presigned PUT URL with options successfully")
 		defer func() { _ = bucket.DeleteObject(ctx, putObjectKeyWithOptions) }()
+
+		upload := func(headers http.Header) int {
+			req, err := http.NewRequest("PUT", presignedURL, bytes.NewReader(putData))
+			require.NoError(t, err)
+			req.Header = headers
+			resp, err := client.Do(req)
+			require.NoError(t, err)
+			defer func() { _ = resp.Body.Close() }()
+			return resp.StatusCode
+		}
+		changed := headers.Clone()
+		changed.Set("Content-Type", "text/html")
+		assert.Equal(t, http.StatusBadRequest, upload(http.Header{}), "Upload without the signed headers should fail")
+		assert.Equal(t, http.StatusForbidden, upload(changed), "Upload with a changed header should fail")
+		assert.Equal(t, http.StatusOK, upload(headers))
+
+		info, err := bucket.HeadObject(ctx, putObjectKeyWithOptions)
+		require.NoError(t, err)
+		assert.Equal(t, "text/plain", info.ContentType)
 	})
 
 	t.Run("PresignHeadObject", func(t *testing.T) {

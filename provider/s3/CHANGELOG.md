@@ -6,8 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+
+- `PresignPutObject` returns `ErrPresignOptions` if options are given. Before, it ignored them without an error, so
+  objects were stored without the requested encryption, Object Lock settings or content type. Use the new
+  `PresignPutObjectHeaders`, which signs the options and returns the headers that the uploader must send, or
+  `ErrInvalidPresignOptions` for options that cannot be signed.
+
 ### Breaking changes
 
+- `BucketInterface` has the new method `PresignPutObjectHeaders`.
 - Requires Go 1.27.5 (was 1.26.5), whose standard library fixes CVE-2026-97044, CVE-2026-97047,
   CVE-2026-97048, CVE-2026-97049, CVE-2026-97050 and CVE-2026-97053.
 
