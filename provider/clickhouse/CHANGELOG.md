@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.13.0] - 2026-12-22
+
+Requires Blueprint core v0.18.0 (uses `Grid.WithDialect`).
+
 ### Security
 
 - `Fetch`, `FetchOne`, `Exec` and `Delete` always render the dataset with the ClickHouse dialect. A dataset

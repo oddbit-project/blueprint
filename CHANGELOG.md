@@ -17,6 +17,25 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+## [v0.18.0] - 2026-12-22
+
+### Module versions
+
+A security release. Released together with core v0.18.0; each requires core v0.18.0, except htpasswd, which does not use core:
+
+- `provider/clickhouse` v0.13.0: datasets are always rendered with the ClickHouse dialect, which fixes an
+  SQL injection through datasets built with another dialect, including `Grid.Build(nil, ...)`.
+- `provider/htpasswd` v0.10.0: usernames and hashes that would inject entries into the file are rejected.
+- `provider/hmacprovider` v0.11.0: nonces that contain `:` are rejected, which fixes a signature replay.
+- `provider/httpserver` v0.12.0: a logout is no longer undone by a request still running, and an empty
+  `trustedProxies` trusts no proxy. **Services behind a reverse proxy must set `trustedProxies` before
+  upgrading.** It requires the new hmacprovider and htpasswd.
+- `provider/redis` v0.12.0: adds `Client.SetXX`, which the session fix uses.
+
+All of them include breaking changes; see each provider's changelog. The other providers are not released
+and work with core v0.18.0 at their current versions. An application that uses `provider/prometheus`
+together with `provider/httpserver` should require httpserver v0.12.0 itself.
+
 ### Added
 
 - **kv**: optional `kv.AtomicUpdater` interface (`SetXX`, set only if the key exists), implemented by the

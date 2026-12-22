@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.11.0] - 2026-12-22
+
+Requires Blueprint core v0.18.0 and `provider/redis` v0.12.0.
+
 ### Security
 
 - `Verify256` rejects a nonce that contains `:`. The signed input joins timestamp, nonce and content with

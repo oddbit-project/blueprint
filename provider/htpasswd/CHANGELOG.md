@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.10.0] - 2026-12-22
+
 ### Security
 
 - `ValidateUsername` rejects control characters, leading or trailing whitespace and a leading `#`, and
