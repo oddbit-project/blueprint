@@ -233,6 +233,13 @@ func (c *Client) Close() error {
 // dialectName is the goqu and qb dialect registered by this package
 const dialectName = "clickhouse"
 
+// sqlDialect returns the qb dialect; ClickHouse treats a backslash in a quoted identifier as an escape character
+func sqlDialect() qb.SqlDialect {
+	dialect := qb.DefaultSqlDialect()
+	dialect.EscapeBackslash = true
+	return dialect
+}
+
 func DialectOptions() *goqu.SQLDialectOptions {
 	do := goqu.DefaultDialectOptions()
 	do.PlaceHolderFragment = []byte("?")
@@ -244,5 +251,5 @@ func DialectOptions() *goqu.SQLDialectOptions {
 
 func init() {
 	goqu.RegisterDialect(dialectName, DialectOptions())
-	db.RegisterDialect(dialectName, qb.DefaultSqlDialect())
+	db.RegisterDialect(dialectName, sqlDialect())
 }

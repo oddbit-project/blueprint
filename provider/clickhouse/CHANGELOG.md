@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+
+- Quotes and backslashes in the identifiers of update statements are escaped.
+
 ## [v0.13.0] - 2026-12-22
 
 Requires Blueprint core v0.18.0 (uses `Grid.WithDialect`).
