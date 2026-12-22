@@ -4696,8 +4696,17 @@ DigitalOcean Spaces, and Backblaze B2. It provides a comprehensive API for bucke
 </span><span id="__span-12-14"><a id="__codelineno-12-14" name="__codelineno-12-14" href="#__codelineno-12-14"></a><span class="c1">// Client can now upload directly using the presigned URL</span>
 </span><span id="__span-12-15"><a id="__codelineno-12-15" name="__codelineno-12-15" href="#__codelineno-12-15"></a><span class="c1">// curl -X PUT --upload-file local.txt "$uploadURL"</span>
 </span><span id="__span-12-16"><a id="__codelineno-12-16" name="__codelineno-12-16" href="#__codelineno-12-16"></a>
-</span><span id="__span-12-17"><a id="__codelineno-12-17" name="__codelineno-12-17" href="#__codelineno-12-17"></a><span class="c1">// Generate presigned URL for metadata access</span>
-</span><span id="__span-12-18"><a id="__codelineno-12-18" name="__codelineno-12-18" href="#__codelineno-12-18"></a><span class="nx">headURL</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">bucket</span><span class="p">.</span><span class="nx">PresignHeadObject</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="s">"file.txt"</span><span class="p">,</span><span class="w"> </span><span class="nx">time</span><span class="p">.</span><span class="nx">Hour</span><span class="p">)</span>
+</span><span id="__span-12-17"><a id="__codelineno-12-17" name="__codelineno-12-17" href="#__codelineno-12-17"></a><span class="c1">// With options: they are signed as headers, which the uploader must send unchanged</span>
+</span><span id="__span-12-18"><a id="__codelineno-12-18" name="__codelineno-12-18" href="#__codelineno-12-18"></a><span class="nx">uploadURL</span><span class="p">,</span><span class="w"> </span><span class="nx">headers</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">bucket</span><span class="p">.</span><span class="nx">PresignPutObjectHeaders</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="s">"report.pdf"</span><span class="p">,</span><span class="w"> </span><span class="mi">30</span><span class="o">*</span><span class="nx">time</span><span class="p">.</span><span class="nx">Minute</span><span class="p">,</span><span class="w"> </span><span class="nx">s3</span><span class="p">.</span><span class="nx">ObjectOptions</span><span class="p">{</span>
+</span><span id="__span-12-19"><a id="__codelineno-12-19" name="__codelineno-12-19" href="#__codelineno-12-19"></a><span class="w">    </span><span class="nx">ContentType</span><span class="p">:</span><span class="w">          </span><span class="s">"application/pdf"</span><span class="p">,</span>
+</span><span id="__span-12-20"><a id="__codelineno-12-20" name="__codelineno-12-20" href="#__codelineno-12-20"></a><span class="w">    </span><span class="nx">ServerSideEncryption</span><span class="p">:</span><span class="w"> </span><span class="nx">s3</span><span class="p">.</span><span class="nx">SSEAlgorithmAES256</span><span class="p">,</span>
+</span><span id="__span-12-21"><a id="__codelineno-12-21" name="__codelineno-12-21" href="#__codelineno-12-21"></a><span class="p">})</span>
+</span><span id="__span-12-22"><a id="__codelineno-12-22" name="__codelineno-12-22" href="#__codelineno-12-22"></a><span class="k">if</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-12-23"><a id="__codelineno-12-23" name="__codelineno-12-23" href="#__codelineno-12-23"></a><span class="w">    </span><span class="nx">log</span><span class="p">.</span><span class="nx">Fatal</span><span class="p">(</span><span class="nx">err</span><span class="p">)</span>
+</span><span id="__span-12-24"><a id="__codelineno-12-24" name="__codelineno-12-24" href="#__codelineno-12-24"></a><span class="p">}</span>
+</span><span id="__span-12-25"><a id="__codelineno-12-25" name="__codelineno-12-25" href="#__codelineno-12-25"></a>
+</span><span id="__span-12-26"><a id="__codelineno-12-26" name="__codelineno-12-26" href="#__codelineno-12-26"></a><span class="c1">// Generate presigned URL for metadata access</span>
+</span><span id="__span-12-27"><a id="__codelineno-12-27" name="__codelineno-12-27" href="#__codelineno-12-27"></a><span class="nx">headURL</span><span class="p">,</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">bucket</span><span class="p">.</span><span class="nx">PresignHeadObject</span><span class="p">(</span><span class="nx">ctx</span><span class="p">,</span><span class="w"> </span><span class="s">"file.txt"</span><span class="p">,</span><span class="w"> </span><span class="nx">time</span><span class="p">.</span><span class="nx">Hour</span><span class="p">)</span>
 </span></code></pre></div>
 <h2 id="object-lock-worm">Object Lock (WORM)<a class="headerlink" href="#object-lock-worm" title="Permanent link">&para;</a></h2>
 <p>Object Lock provides write-once-read-many (WORM) protection: objects (or specific versions) cannot be
@@ -5131,7 +5140,7 @@ needed.</p>
 - Upload: <code>PutObject</code>, <code>PutObjectStream</code>, <code>PutObjectMultipart</code>, <code>PutObjectAdvanced</code>, <code>PutObjectInfo</code>
 - Download: <code>GetObject</code>, <code>GetObjectStream</code>, <code>GetObjectRange</code>, <code>GetObjectAdvanced</code>
 - Management: <code>DeleteObject</code>, <code>ListObjects</code>, <code>ObjectExists</code>, <code>HeadObject</code>, <code>CopyObject</code>, <code>CopyObjectVersion</code>
-- Presigned URLs: <code>PresignGetObject</code>, <code>PresignPutObject</code>, <code>PresignHeadObject</code>
+- Presigned URLs: <code>PresignGetObject</code>, <code>PresignPutObject</code>, <code>PresignPutObjectHeaders</code>, <code>PresignHeadObject</code>
 - Object Lock / WORM: <code>SetObjectRetention</code>, <code>GetObjectRetention</code>, <code>SetObjectLegalHold</code>, <code>SetObjectLegalHoldVersion</code>, <code>GetObjectLegalHold</code>, <code>SetObjectLockConfig</code>, <code>GetObjectLockConfig</code></p>
 <h3 id="data-types">Data Types<a class="headerlink" href="#data-types" title="Permanent link">&para;</a></h3>
 <p><strong>ObjectInfo</strong> - Object metadata
@@ -5238,7 +5247,7 @@ comprehensive features suitable for both development and production environments
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="October 8, 2026 22:13:44 UTC">October 8, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 20:03:19 UTC">December 22, 2026</span>
   </span>
 
     
