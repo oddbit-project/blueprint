@@ -91,7 +91,8 @@ func (r *UserRequest) Validate() error {
 
 ### Nested Structure Validation
 
-The validation system recursively validates nested structures:
+The validation system recursively validates nested structures. `Validate()` is called at any depth, with a pointer or a
+value receiver, on struct fields, slice and array elements, map values and embedded structs:
 
 ```go
 type Address struct {
@@ -620,29 +621,16 @@ func (r *RegisterRequest) Validate() error {
    Field string `json:"field" validate:"required"`
    ```
 
-2. Check that your struct implements `Validator` with a pointer receiver:
+2. Check that your struct implements `Validator`, with this exact signature (a pointer or a value receiver works):
    ```go
-   // Correct
    func (r *Request) Validate() error { ... }
-
-   // May not work for all cases
-   func (r Request) Validate() error { ... }
    ```
 
 ### Nested Validation Not Working
 
-For map values, use pointers to ensure `Validate()` is called:
-```go
-// Works
-type Request struct {
-    Settings map[string]*Setting `json:"settings"`
-}
-
-// May not work for pointer receiver methods
-type Request struct {
-    Settings map[string]Setting `json:"settings"`
-}
-```
+`Validate()` is called only on exported fields, and not on nil pointers. Up to `provider/httpserver` v0.12.0, a pointer
+receiver was also skipped in structs two or more levels deep, arrays and by-value map values; upgrade to v0.13.0 or later.
+A `Validate()` on a map value works on a copy, so changes it makes to the value are lost.
 
 ### Custom Errors Not Showing Correct Field
 

@@ -382,6 +382,9 @@ func debugRateLimit(c *gin.Context) {
 }
 ```
 
+Behind a reverse proxy, all clients share the limit of the proxy's address unless it is listed in `trustedProxies`:
+`X-Forwarded-For` and `X-Real-IP` are ignored by default. List only your own proxies, or clients can choose their address.
+
 ### Middleware Issues
 
 #### Middleware not executing

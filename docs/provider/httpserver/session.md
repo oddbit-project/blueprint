@@ -10,7 +10,7 @@ Blueprint provides a cookie-based session management system with encryption, mul
 The session system consists of five main components:
 
 - **SessionData** (`session_data.go`): Core data structure with typed accessors and identity management
-- **SessionManager** (`middleware.go`): Gin middleware for automatic session lifecycle management
+- **Manager** (`middleware.go`): Gin middleware for automatic session lifecycle management
 - **SessionStore** (`store.go`): Interface for session storage backends; `Store` is the built-in implementation with encryption and automatic cleanup
 - **Config** (`config.go`): Comprehensive configuration with security defaults and validation
 - **Marshaller** (`marshaller.go`): Pluggable serialization interface supporting GOB and JSON formats
@@ -191,7 +191,12 @@ request that is still running can restore an identity removed with `DeleteIdenti
 saves with `Set` after each request, which can also restore a session deleted by a logout.
 
 The built-in store does both atomically with a KV backend that implements `kv.AtomicSwapper` (the in-memory and Redis
-ones do). With other backends a short window remains.
+ones do). With other backends a short window remains. If other requests keep changing the session, `Update` returns
+`session.ErrSessionConflict` and the changes of the request are not saved.
+
+`Regenerate` deletes the old session and copies its values to the new one. If the old session no longer exists or cannot
+be read, for example after a logout in another request, the new session starts empty, including values set earlier in the
+same request.
 
 `ManagerWithStore()` accepts any `SessionStore` implementation:
 
@@ -259,7 +264,7 @@ const (
     "idleTimeoutSeconds": 3600,
     "secure": true,
     "httpOnly": true,
-    "sameSite": 1,
+    "sameSite": 3,
     "domain": ".example.com",
     "path": "/",
     "encryptionKey": {
@@ -269,6 +274,8 @@ const (
   }
 }
 ```
+
+`sameSite` takes the values of `http.SameSite`: 1 sends no attribute, 2 is Lax, 3 is Strict (the default) and 4 is None.
 
 ## Working with Sessions
 
@@ -282,6 +289,9 @@ type SessionData struct {
     ID           string         `json:"id"`
 }
 ```
+
+`ID` is the value of the session cookie. It is a credential: do not return it in a response, log it or put it in a URL.
+`Store.Get` and `Store.Delete` accept only IDs created by `Store.Generate` or `session.GenerateSessionID`.
 
 ### Basic Session Operations
 
@@ -319,7 +329,6 @@ func sessionHandler(c *gin.Context) {
     sess.Delete("temporary_data")
     
     c.JSON(200, gin.H{
-        "session_id": sess.ID,
         "user_id": userID,
         "username": username,
     })

@@ -203,8 +203,10 @@ key := client.Key("custom:key") // Returns "myapp:custom:key"
 
 ### Using as KV Backend
 
-The Redis client implements Blueprint's `kv.KV` interface, and `kv.AtomicSetter` (`SetNX`), so it can
-be passed to any component that takes a `kv.KV` backend:
+The Redis client implements Blueprint's `kv.KV` interface, and the optional `kv.AtomicSetter` (`SetNX`),
+`kv.AtomicUpdater` (`SetXX`) and `kv.AtomicSwapper` (`CompareAndSwap`), so it can be passed to any component that takes
+a `kv.KV` backend. `CompareAndSwap`, which the HTTP session store uses for every save, runs a Lua script: with Redis
+ACLs, the user needs permission for `EVAL` and `EVALSHA`.
 
 ```go
 import (

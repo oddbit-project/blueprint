@@ -68,6 +68,9 @@ JetStream configurations alike.
 - Credentials can be given per entry (`nats://user:pass@n1:4222`). A comma inside
   credentials embedded in `URL` must be percent-encoded as `%2C`, or the entry is split at
   it. The `Username` and `Password` fields are not split and need no encoding.
+- Credentials in `URL` are removed from log messages. A `URL` that cannot be parsed fails the connection with
+  `ErrInvalidServerURL`, which does not include it; other reserved characters (such as `/`, `#`, `@`) in credentials
+  must also be percent-encoded.
 - A `URL` with no non-empty entry (such as `" , "`) fails `Validate()` with the config's
   missing-URL error.
 

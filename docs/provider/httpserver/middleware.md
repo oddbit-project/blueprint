@@ -290,7 +290,7 @@ defer limiter.Stop() // Stop cleanup goroutine on shutdown
 
 ### 4. Session Management
 ```go
-sessionManager := server.UseSession(sessionConfig, backend, logger)
+sessionManager, err := server.UseSession(sessionConfig, backend, logger)
 ```
 
 ### 5. CSRF Protection
@@ -324,7 +324,10 @@ func setupMiddleware(server *httpserver.Server, logger *log.Logger) {
     
     // 4. Sessions (before CSRF and auth)
     backend := kv.NewMemoryKV()
-    sessionManager := server.UseSession(nil, backend, logger)
+    sessionManager, err := server.UseSession(session.NewConfig(), backend, logger)
+    if err != nil {
+        logger.Fatal(err, "failed to initialize sessions")
+    }
     
     // 5. CSRF protection (after sessions)
     server.UseCSRFProtection()

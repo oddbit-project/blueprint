@@ -114,8 +114,12 @@ WithEndpoints("localhost:2379").
 WithEncryption(encryptionKey)
 
 client, err := config.NewClient()
-// All values will be automatically encrypted/decrypted
+// Values are encrypted/decrypted by the methods of the client
 ```
+
+The exceptions are `Transaction`, `Watch` and `GetClient`, which give access to the raw etcd data: encrypt values with
+`PrepareValue` and decrypt them with `DecodeValue` yourself. Keys are never encrypted. `CompareAndSwap` does not work with
+encryption ([#168](https://github.com/oddbit-project/blueprint/issues/168)).
 
 ## Core Operations
 
@@ -300,6 +304,30 @@ resp, err := txn.
 if resp.Succeeded {
 	fmt.Println("Transaction succeeded")
 }
+```
+
+`Transaction` does not encrypt. With encryption enabled, write with `PrepareValue`, or the values are stored in plaintext
+and `Get` fails to decrypt them. A comparison with a value never matches, since each encryption gives a different result;
+compare the revision instead:
+
+```go
+current, err := client.GetClient().Get(ctx, "/app/version")
+if err != nil || len(current.Kvs) == 0 {
+	return err
+}
+version, err := client.DecodeValue(current.Kvs[0].Value)
+if err != nil || string(version) != "v1" {
+	return err
+}
+newVersion, err := client.PrepareValue([]byte("v2"))
+if err != nil {
+	return err
+}
+
+resp, err := client.Transaction(ctx).
+	If(clientv3.Compare(clientv3.ModRevision("/app/version"), "=", current.Kvs[0].ModRevision)).
+	Then(clientv3.OpPut("/app/version", string(newVersion))).
+	Commit()
 ```
 
 ## Advanced Features

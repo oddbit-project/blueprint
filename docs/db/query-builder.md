@@ -35,6 +35,7 @@ type SqlDialect struct {
     QuoteSchema           string
     QuoteDatabase         string
     QuoteSeparator        string
+    EscapeBackslash       bool
 }
 ```
 
@@ -44,6 +45,11 @@ The SqlDialect struct provides database-specific SQL generation settings:
 - **IncludePlaceholderNum**: Whether to include position numbers in placeholders ($1, $2 vs ?, ?)
 - **QuoteTable/QuoteField/QuoteSchema/QuoteDatabase**: Quote characters for different identifiers
 - **QuoteSeparator**: Separator between schema and table names
+- **EscapeBackslash**: Set it if the database treats a backslash in a quoted identifier as an escape character, as
+  ClickHouse does
+
+A quote inside a name is doubled, so a name cannot end the quoted identifier. A name taken from request data can still
+select any column; check it against a list of allowed fields.
 
 **Key Methods:**
 - **Placeholder(count int) string**: Generates parameter placeholder string

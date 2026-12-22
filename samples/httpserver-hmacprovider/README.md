@@ -242,6 +242,10 @@ All protected endpoints require these headers:
 | `X-HMAC-Hash`      | HMAC-SHA256 signature (hex) | `a1b2c3d4e5f6...`                      |
 | `X-HMAC-Timestamp` | RFC3339 timestamp           | `2024-01-01T12:00:00Z`                 |
 | `X-HMAC-Nonce`     | UUID nonce                  | `550e8400-e29b-41d4-a716-446655440000` |
+| `X-HMAC-Version`   | Signature scheme            | `2`                                    |
+
+Version 2 also signs the method, path and query. A request without `X-HMAC-Version` is accepted if signed with
+`Sign256`, unless the server uses `auth.WithRequireSignedRequest()`.
 
 ## Client Examples
 

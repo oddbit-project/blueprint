@@ -590,7 +590,8 @@ func debugFileAccess(filename string) {
 
 **Solutions:**
 - Verify file path is absolute or relative to working directory
-- Check file permissions: `chmod 644 /path/to/secrets.txt`
+- Check that the file belongs to the account that runs the service, with mode `600` (or `640` with a dedicated group):
+  `chown myservice /path/to/secrets.txt && chmod 600 /path/to/secrets.txt`. It must not be readable by other accounts
 - Ensure file exists before application starts
 - Use proper error handling for missing files
 

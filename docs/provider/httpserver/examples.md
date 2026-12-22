@@ -368,8 +368,8 @@ func main() {
     }
     
     // Setup web application
-    setupWebAppMiddleware(server, logger)
-    setupWebAppRoutes(server)
+    sessionManager := setupWebAppMiddleware(server, logger)
+    setupWebAppRoutes(server, sessionManager)
     
     // Load HTML templates
     server.Route().LoadHTMLGlob("templates/*")
@@ -383,7 +383,7 @@ func main() {
     }
 }
 
-func setupWebAppMiddleware(server *httpserver.Server, logger *log.Logger) {
+func setupWebAppMiddleware(server *httpserver.Server, logger *log.Logger) *session.Manager {
     // 1. Security headers for web content
     securityConfig := security.DefaultSecurityConfig()
     securityConfig.CSP = "default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'nonce-{nonce}' 'unsafe-inline'"
@@ -396,15 +396,17 @@ func setupWebAppMiddleware(server *httpserver.Server, logger *log.Logger) {
     backend := kv.NewMemoryKV()
     sessionConfig := session.NewConfig()
     sessionConfig.Secure = false // For development over HTTP
-    if _, err := server.UseSession(sessionConfig, backend, logger); err != nil {
+    sessionManager, err := server.UseSession(sessionConfig, backend, logger)
+    if err != nil {
         logger.Fatal(err, "failed to initialize sessions")
     }
     
     // 4. CSRF protection
     server.UseCSRFProtection()
+    return sessionManager
 }
 
-func setupWebAppRoutes(server *httpserver.Server) {
+func setupWebAppRoutes(server *httpserver.Server, sessionManager *session.Manager) {
     router := server.Route()
     
     // Home page
@@ -412,8 +414,8 @@ func setupWebAppRoutes(server *httpserver.Server) {
     
     // Authentication routes
     router.GET("/login", loginFormHandler)
-    router.POST("/login", loginPostHandler)
-    router.POST("/logout", logoutHandler)
+    router.POST("/login", loginPostHandler(sessionManager))
+    router.POST("/logout", logoutHandler(sessionManager))
     
     // User registration
     router.GET("/register", registerFormHandler)
@@ -433,11 +435,13 @@ func setupWebAppRoutes(server *httpserver.Server) {
 func homeHandler(c *gin.Context) {
     sess := session.Get(c)
     isLoggedIn := sess.Has("user_id")
+    userName, _ := sess.GetString("user_name")
     
     c.HTML(http.StatusOK, "home.html", gin.H{
         "title":      "Welcome",
         "loggedIn":   isLoggedIn,
-        "user":       sess.Get("user_name"),
+        "loggedOut":  c.Query("logged_out") != "",
+        "user":       userName,
         "flashMsg":   getFlashMessage(c),
         "csrfToken":  security.GenerateCSRFToken(c),
     })
@@ -457,53 +461,48 @@ func loginFormHandler(c *gin.Context) {
     })
 }
 
-func loginPostHandler(c *gin.Context) {
-    var loginForm struct {
-        Email    string `form:"email" binding:"required,email"`
-        Password string `form:"password" binding:"required"`
-    }
-    
-    if err := c.ShouldBind(&loginForm); err != nil {
-        setFlashMessage(c, "error", "Please provide valid email and password")
-        c.Redirect(http.StatusFound, "/login")
-        return
-    }
-    
-    // Authenticate user (implement your logic)
-    user, err := authenticateWebUser(loginForm.Email, loginForm.Password)
-    if err != nil {
-        setFlashMessage(c, "error", "Invalid email or password")
-        c.Redirect(http.StatusFound, "/login")
-        return
-    }
-    
-    // Create session
-    sess := session.Get(c)
-    sess.Set("user_id", user.ID)
-    sess.Set("user_name", user.Name)
-    sess.Set("user_email", user.Email)
-    
-    // Regenerate session ID for security
-    if manager, exists := c.Get("session_manager"); exists {
-        if sessionManager, ok := manager.(*session.SessionManager); ok {
-            sessionManager.Regenerate(c)
+func loginPostHandler(sessionManager *session.Manager) gin.HandlerFunc {
+    return func(c *gin.Context) {
+        var loginForm struct {
+            Email    string `form:"email" binding:"required,email"`
+            Password string `form:"password" binding:"required"`
         }
-    }
     
-    setFlashMessage(c, "success", "Welcome back, "+user.Name+"!")
-    c.Redirect(http.StatusFound, "/dashboard")
+        if err := c.ShouldBind(&loginForm); err != nil {
+            setFlashMessage(c, "error", "Please provide valid email and password")
+            c.Redirect(http.StatusFound, "/login")
+            return
+        }
+    
+        // Authenticate user (implement your logic)
+        user, err := authenticateWebUser(loginForm.Email, loginForm.Password)
+        if err != nil {
+            setFlashMessage(c, "error", "Invalid email or password")
+            c.Redirect(http.StatusFound, "/login")
+            return
+        }
+    
+        // Create session
+        sess := session.Get(c)
+        sess.Set("user_id", user.ID)
+        sess.Set("user_name", user.Name)
+        sess.Set("user_email", user.Email)
+    
+        // Regenerate session ID for security
+        sessionManager.Regenerate(c)
+    
+        setFlashMessage(c, "success", "Welcome back, "+user.Name+"!")
+        c.Redirect(http.StatusFound, "/dashboard")
+    }
 }
 
-func logoutHandler(c *gin.Context) {
-    // Clear session
-    if manager, exists := c.Get("session_manager"); exists {
-        if sessionManager, ok := manager.(*session.SessionManager); ok {
-            sessionManager.Clear(c)
-        }
+func logoutHandler(sessionManager *session.Manager) gin.HandlerFunc {
+    return func(c *gin.Context) {
+        // Delete the session and its cookie; session.Get(c) returns nil from here on, so a flash
+        // message cannot be stored in it
+        sessionManager.Clear(c)
+        c.Redirect(http.StatusFound, "/?logged_out=1")
     }
-    
-    setFlashMessage(c, "info", "You have been logged out")
-    c.Redirect(http.StatusFound, "/")
 }
 
 func registerFormHandler(c *gin.Context) {
@@ -702,12 +701,6 @@ func setupMicroserviceMiddleware(server *httpserver.Server, logger *log.Logger) 
     server.UseDefaultSecurityHeaders()
     server.UseRateLimiting(1000) // Higher limit for microservice
     
-    // Service-to-service authentication
-    tokenAuth := auth.NewAuthToken("X-Service-Token", "service-secret-key")
-    
-    // Only protect internal endpoints
-    internal := server.Group("/internal")
-    internal.Use(auth.AuthMiddleware(tokenAuth))
 }
 
 func setupMicroserviceRoutes(server *httpserver.Server) {
@@ -723,8 +716,11 @@ func setupMicroserviceRoutes(server *httpserver.Server) {
     router.GET("/api/data", getDataHandler)
     router.POST("/api/process", processDataHandler)
     
-    // Internal endpoints (protected)
+    // Internal endpoints, protected with service-to-service authentication. The middleware applies only to
+    // this group: another server.Group("/internal") would not have it
+    tokenAuth := auth.NewAuthToken("X-Service-Token", "service-secret-key")
     internal := server.Group("/internal")
+    internal.Use(auth.AuthMiddleware(tokenAuth))
     {
         internal.GET("/config", getConfigHandler)
         internal.POST("/refresh", refreshCacheHandler)
@@ -909,6 +905,12 @@ func createServerFromEnv() (*httpserver.Server, error) {
         config.TLSEnable = true
     }
     
+    // An empty secret disables token authentication
+    apiSecret := os.Getenv("API_SECRET")
+    if apiSecret == "" {
+        return nil, errors.New("API_SECRET is not set")
+    }
+    
     logger := log.New("app")
     server, err := httpserver.NewServer(config, logger)
     if err != nil {
@@ -918,7 +920,7 @@ func createServerFromEnv() (*httpserver.Server, error) {
     // Apply options via functional constructors
     err = server.ProcessOptions(
         httpserver.WithDefaultSecurityHeaders(),
-        httpserver.WithAuthToken("", os.Getenv("API_SECRET")),
+        httpserver.WithAuthToken("", apiSecret),
     )
     if err != nil {
         return nil, err

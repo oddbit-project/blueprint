@@ -29,6 +29,8 @@ Key features:
 | **Crypt**      | None (13 chars) | Low      | Deprecated             |
 | **Plain**      | None            | None     | Development only       |
 
+Other formats, such as `$6$`, `{SSHA}` or extended DES crypt, are not supported and never match a password.
+
 ## Container API
 
 ### Basic Usage
@@ -191,8 +193,9 @@ err = htpasswd.ValidatePassword("\xFF\xFE") // Not valid - invalid UTF-8
 
 **Username constraints:**
 
-- Must not be empty (after trimming whitespace)
-- Cannot contain colon (`:`) character
+- Must not be empty
+- Cannot contain colon (`:`) or control characters
+- Cannot start or end with whitespace, or start with `#`
 - Maximum 255 bytes length
 - Must be valid UTF-8
 
@@ -201,7 +204,7 @@ err = htpasswd.ValidatePassword("\xFF\xFE") // Not valid - invalid UTF-8
 - Must not be empty
 - Maximum 1024 bytes length (`MaxPasswordLength`)
 - Must be valid UTF-8
-- A plaintext password cannot start with `$`, `{`, `*` or `!`
+- A plaintext password cannot start with `$`, `{`, `*` or `!`, or be 20 characters long and start with `_`
 
 An entry that starts with one of those characters and is not a supported hash, such as `$6$...` or a disabled account
 (`*`, `!`), is detected as `HashTypeUnknown` and never matches a password.

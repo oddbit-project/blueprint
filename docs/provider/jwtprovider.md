@@ -311,7 +311,19 @@ func (d *DatabaseRevocationBackend) IsTokenRevoked(tokenID string) bool {
 	return err == nil && count > 0
 }
 
-// Implement other RevocationBackend methods...
+// Implement other RevocationBackend methods, including TrackUserToken and GetUserTokens, which TrackUserTokens and
+// MaxUserSessions use...
+
+// Optional (UserRevocationBackend): lets RevokeAllUserTokens cover untracked tokens too. RevokeAllUserTokens must store
+// issuedBefore for the user, keeping the latest. Store both times with nanosecond precision
+func (d *DatabaseRevocationBackend) IsUserRevoked(userID string, issuedAt time.Time) bool {
+	var revokedBefore int64
+	err := d.db.QueryRow("SELECT revoked_before_ns FROM revoked_users WHERE user_id = ?", userID).Scan(&revokedBefore)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false
+	}
+	return err != nil || issuedAt.UnixNano() <= revokedBefore // reject the token if the database fails
+}
 
 // Use custom backend
 customBackend := &DatabaseRevocationBackend{db: yourDB}
@@ -578,6 +590,7 @@ type Claims struct {
 // - NotBefore (nbf)
 // - IssuedAt (iat)
 // - ID (jti)
+// and IssuedAtNano (iat_ns), the issue time in nanoseconds, used by RevokeAllUserTokens
 ```
 
 ## Error Handling
