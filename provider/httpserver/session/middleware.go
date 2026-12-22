@@ -127,9 +127,9 @@ func (m *Manager) Middleware() gin.HandlerFunc {
 		// After the request is processed, save any changes to the session
 		modifiedSession, exists := c.Get(ContextSessionKey)
 		if exists && modifiedSession != nil {
-			// Update the session in the store
+			// Update the session in the store, unless it was deleted meanwhile (e.g. by a concurrent logout)
 			if s, ok := modifiedSession.(*SessionData); ok {
-				if err := m.store.Set(currentID, s); err != nil {
+				if err := m.saveExisting(currentID, s); err != nil && !errors.Is(err, ErrSessionNotFound) {
 					m.logger.Error(err, "Failed to save session after request")
 				}
 			}
@@ -138,6 +138,14 @@ func (m *Manager) Middleware() gin.HandlerFunc {
 			_ = m.store.Delete(currentID)
 		}
 	}
+}
+
+// saveExisting saves a session without restoring a deleted one, if the store supports it
+func (m *Manager) saveExisting(id string, session *SessionData) error {
+	if updater, ok := m.store.(SessionUpdater); ok {
+		return updater.Update(id, session)
+	}
+	return m.store.Set(id, session)
 }
 
 // setSessionCookie sets the session cookie on the response

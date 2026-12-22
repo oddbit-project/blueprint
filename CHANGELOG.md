@@ -17,6 +17,11 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+### Added
+
+- **kv**: optional `kv.AtomicUpdater` interface (`SetXX`, set only if the key exists), implemented by the
+  in-memory backend.
+
 ### Security
 
 - **db.Grid**: `Build(nil, ...)` on a grid from `repository.Grid()` uses the repository's dialect instead of

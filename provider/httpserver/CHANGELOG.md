@@ -13,6 +13,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   per-IP rate limiter and forge the address in the logs. **Behind a reverse proxy, set `trustedProxies` to
   the proxy's addresses**; otherwise `ClientIP()` is the proxy's address, and all its clients share one rate
   limit.
+- A request still running when its session was deleted no longer restores the session. The middleware and
+  `Store.Get` wrote the session back unconditionally, so an old cookie could work again after `Clear` or
+  `Regenerate`. They now use the new `Store.Update`, which saves only a session that still exists. The check
+  is atomic with the in-memory store and with a `provider/redis` client that has `SetXX`; with other KV
+  backends, implement `kv.AtomicUpdater` to close the remaining short window. A custom `SessionStore` is
+  protected only if it implements the new optional `SessionUpdater` interface.
 
 ### Fixed
 

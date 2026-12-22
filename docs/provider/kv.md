@@ -14,6 +14,7 @@ changing the consuming code.
 - **Lazy and Explicit Expiry**: Expired entries are dropped when read, and `Prune()` removes them in bulk
 - **Atomic Set-If-Not-Exists**: The optional `kv.AtomicSetter` interface (`SetNX`) is implemented by the in-memory
   backend and by `*redis.Client`
+- **Atomic Set-If-Exists**: The optional `kv.AtomicUpdater` interface (`SetXX`) is implemented by the same backends
 - **Pluggable**: Any type implementing the five methods can be used as a backend (e.g. `*redis.Client`)
 
 ## Installation
@@ -137,6 +138,7 @@ import (
 // compile-time checks
 var _ kv.KV = (*redis.Client)(nil)
 var _ kv.AtomicSetter = (*redis.Client)(nil)
+var _ kv.AtomicUpdater = (*redis.Client)(nil)
 
 func main() {
 	cfg := redis.NewConfig()
@@ -374,6 +376,20 @@ Optional interface for backends that support an atomic set-if-not-exists. `SetNX
 only if `k` does not exist, and returns `true` if the value was stored. Implemented by the in-memory backend and by
 `*redis.Client` (Redis `SET ... NX`).
 
+### `AtomicUpdater` interface
+
+```go
+type AtomicUpdater interface {
+	SetXX(k string, v []byte, ttl time.Duration) (bool, error)
+}
+```
+
+Optional interface for backends that support an atomic set-if-exists. `SetXX` stores `v` under `k` with `ttl` only if
+`k` already exists, and returns `true` if the value was stored. The HTTP session store uses it so that a request in
+flight cannot restore a session deleted by a logout; with a backend that does not implement it, the store checks and
+then writes, which leaves a short window. Implemented by the in-memory backend and by `*redis.Client`
+(Redis `SET ... XX`).
+
 ### `NewMemoryKV`
 
 ```go
@@ -381,7 +397,7 @@ func NewMemoryKV() KV
 ```
 
 Returns an in-memory `KV` backed by a `map[string]*record` protected by a `sync.RWMutex`. The returned value also
-implements `AtomicSetter`. Every method of the in-memory implementation always returns a `nil` error.
+implements `AtomicSetter` and `AtomicUpdater`. Every method of the in-memory implementation always returns a `nil` error.
 
 ## Notes
 
