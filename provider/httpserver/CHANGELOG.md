@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+
+- An empty `trustedProxies` (the default) now trusts no proxy. It used to leave gin's default, which trusts
+  every peer, so any client could set its own `ClientIP()` with `X-Forwarded-For` or `X-Real-IP`, bypass the
+  per-IP rate limiter and forge the address in the logs. **Behind a reverse proxy, set `trustedProxies` to
+  the proxy's addresses**; otherwise `ClientIP()` is the proxy's address, and all its clients share one rate
+  limit.
+
 ### Fixed
 
 - The `Server.Start` doc comment's example passed the application context to `Shutdown` in a destructor.

@@ -255,7 +255,8 @@ limiter := security.NewClientRateLimiter(
 
 // The rate limiter automatically:
 // - Tracks per-IP limits (up to DefaultMaxClients, currently 10000)
-// - Uses Gin's ClientIP() which respects trusted proxies
+// - Uses Gin's ClientIP() which respects trusted proxies. httpserver.NewServer trusts only the proxies in
+//   TrustedProxies (none by default); a plain gin router trusts every peer until SetTrustedProxies is called
 // - Evicts expired and oldest entries when at capacity
 // - Cleans up old limiters periodically
 // - Returns 429 Too Many Requests when exceeded
@@ -279,6 +280,12 @@ import (
 
 func setupSecureServer() *gin.Engine {
     router := gin.Default()
+
+    // gin trusts X-Forwarded-For from every peer by default, which lets clients bypass per-IP limits;
+    // behind a reverse proxy, pass its addresses instead of nil
+    if err := router.SetTrustedProxies(nil); err != nil {
+        panic(err)
+    }
     
     // 1. Security Headers (apply first)
     securityConfig := security.DefaultSecurityConfig()
