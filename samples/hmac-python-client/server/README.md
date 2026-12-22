@@ -63,16 +63,6 @@ The server will start on `http://localhost:8080` and display available endpoints
 }
 ```
 
-#### HMAC Signing Service
-- **POST** `/api/public/sign`
-- Demonstrates Go HMAC signature generation for compatibility testing
-
-```bash
-curl -X POST http://localhost:8080/api/public/sign \
-  -H "Content-Type: application/json" \
-  -d '{"data": "test message"}'
-```
-
 ### Protected Endpoints (HMAC Authentication Required)
 
 All protected endpoints require valid HMAC authentication headers:

@@ -199,19 +199,6 @@ class TestIntegration:
         # Test data
         test_data = "Test signature compatibility between Python and Go"
         
-        # Sign with Python client
-        hash_value, timestamp, nonce = client.sign256(test_data.encode())
-        
-        # Use the public sign endpoint to verify Go can generate the same signature
-        response = requests.post(
-            f"{self.SERVER_URL}/api/public/sign",
-            json={"data": test_data},
-            headers={"Content-Type": "application/json"}
-        )
-        
-        assert response.status_code == 200
-        go_signature = response.json()
-        
         # Verify Go server accepts Python signature by making authenticated request
         test_response = client.post("/api/protected/echo", data=test_data)
         assert test_response.status_code == 200

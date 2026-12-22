@@ -83,7 +83,6 @@ The server will start on port 8080 with the following endpoints:
 
 - `GET /api/public/health` - Health check with server status
 - `GET /api/public/info` - Service information and endpoint list
-- `POST /api/public/sign` - Sign data for testing purposes
 
 **Protected Endpoints (HMAC Authentication Required):**
 
@@ -101,7 +100,7 @@ The server will start on port 8080 with the following endpoints:
 ### 2. Test with Client Examples
 
 ```bash
-# Run all client examples (9 comprehensive scenarios)
+# Run all client examples (8 comprehensive scenarios)
 go run client.go examples
 
 # Run performance test (concurrent requests)
@@ -128,11 +127,6 @@ curl http://localhost:8080/api/public/health
 
 # Service info (no authentication)
 curl http://localhost:8080/api/public/info
-
-# Sign test data (no authentication)
-curl -X POST http://localhost:8080/api/public/sign \
-  -H "Content-Type: application/json" \
-  -d '{"data":"test message"}'
 ```
 
 ## Configuration
@@ -249,7 +243,7 @@ Version 2 also signs the method, path and query. A request without `X-HMAC-Versi
 
 ## Client Examples
 
-The client includes 9 comprehensive test scenarios:
+The client includes 8 comprehensive test scenarios:
 
 1. **Public Endpoints**: Test health check and service info
 2. **Protected Profile**: GET request with authentication
@@ -257,9 +251,8 @@ The client includes 9 comprehensive test scenarios:
 4. **Settings Update**: PUT request for configuration
 5. **Resource Deletion**: DELETE request with path parameter
 6. **Admin Access**: Administrative endpoint testing
-7. **Data Signing**: Utility endpoint for signature generation
-8. **Authentication Failure**: Test with wrong secret key
-9. **Missing Headers**: Test server response to incomplete requests
+7. **Authentication Failure**: Test with wrong secret key
+8. **Missing Headers**: Test server response to incomplete requests
 
 ## Performance
 
