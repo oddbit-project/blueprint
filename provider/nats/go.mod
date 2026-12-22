@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/nats-io/nats.go v1.46.0
-	github.com/oddbit-project/blueprint v0.15.0
+	github.com/oddbit-project/blueprint v0.19.0
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.43.0
 	github.com/testcontainers/testcontainers-go/modules/nats v0.38.0
