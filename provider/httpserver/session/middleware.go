@@ -182,11 +182,13 @@ func (m *Manager) Regenerate(c *gin.Context) {
 
 	oldID := m.currentID(c)
 
-	// Take over changes made by other requests since the session was loaded, such as a logout
-	if err := m.saveExisting(oldID, oldSession); errors.Is(err, ErrSessionNotFound) {
+	// Delete the old session, taking over changes made by other requests since it was loaded, such as a logout.
+	// If that fails, its values may be out of date and are not carried over
+	if err := m.consume(oldID, oldSession); err != nil {
 		oldSession.Values = make(map[string]any)
-	} else if err != nil {
-		m.logger.Error(err, "Failed to save session before regenerating it")
+		if !errors.Is(err, ErrSessionNotFound) {
+			m.logger.Error(err, "Failed to read session to regenerate, starting an empty one")
+		}
 	}
 
 	// Create a new session with the same data
@@ -204,11 +206,17 @@ func (m *Manager) Regenerate(c *gin.Context) {
 
 	// Set the new cookie
 	m.setSessionCookie(c, newSessionID)
+}
 
-	// Delete the old session
-	if oldID != "" {
-		_ = m.store.Delete(oldID)
+// consume updates session with the changes made by other requests, and deletes it from the store
+func (m *Manager) consume(id string, session *SessionData) error {
+	if store, ok := m.store.(*Store); ok {
+		return store.consume(id, session)
 	}
+	if err := m.saveExisting(id, session); err != nil {
+		return err
+	}
+	return m.store.Delete(id)
 }
 
 // currentID returns the ID of the session loaded by the middleware, or the cookie if the middleware did not run

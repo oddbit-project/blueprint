@@ -241,6 +241,33 @@ func (s *Store) Update(id string, session *SessionData) error {
 	return ErrSessionConflict
 }
 
+// consume updates session like Update, and deletes it from the backend. If the backend implements kv.AtomicSwapper,
+// no change made by another request is lost in between
+func (s *Store) consume(id string, session *SessionData) error {
+	for attempt := 0; attempt < maxUpdateAttempts; attempt++ {
+		if err := s.Update(id, session); err != nil {
+			return err
+		}
+		swapper, ok := s.backend.(kv.AtomicSwapper)
+		if !ok {
+			return s.Delete(id)
+		}
+		// there is no compare-and-delete: empty the session if it is unchanged, then delete it
+		data, expiration, err := s.encode(&SessionData{ID: session.ID, Created: session.Created})
+		if err != nil {
+			return err
+		}
+		swapped, err := swapper.CompareAndSwap(id, session.raw, data, expiration)
+		if err != nil {
+			return err
+		}
+		if swapped {
+			return s.Delete(id)
+		}
+	}
+	return ErrSessionConflict
+}
+
 // replace saves a session only if it still exists, and returns ErrSessionNotFound otherwise
 func (s *Store) replace(id string, session *SessionData) error {
 	data, expiration, err := s.encode(session)

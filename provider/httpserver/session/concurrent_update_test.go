@@ -4,6 +4,7 @@
 package session
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -265,4 +266,76 @@ func TestManagerDeletesOnlyLoadedSession(t *testing.T) {
 	}
 	assert.NotEmpty(t, recorder.deleted)
 	assert.NotContains(t, recorder.deleted, "app:counter")
+}
+
+// hookKV runs before for every CompareAndSwap
+type hookKV struct {
+	kv.KV
+	before func() error
+}
+
+func (h *hookKV) CompareAndSwap(k string, old, v []byte, ttl time.Duration) (bool, error) {
+	if err := h.before(); err != nil {
+		return false, err
+	}
+	return h.KV.(kv.AtomicSwapper).CompareAndSwap(k, old, v, ttl)
+}
+
+func TestRegenerateDoesNotKeepStaleIdentity(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	regenerate := func(t *testing.T, prepare func(store *Store, id string) func() error) (*SessionData, *Store, string) {
+		backend := &hookKV{KV: kv.NewMemoryKV(), before: func() error { return nil }}
+		store, err := NewStore(NewConfig(), backend, nil)
+		require.NoError(t, err)
+		manager, err := NewManager(NewConfig(), ManagerWithStore(store))
+		require.NoError(t, err)
+		t.Cleanup(manager.Shutdown)
+		session, id := store.Generate()
+		session.SetIdentity("bob")
+		require.NoError(t, store.Set(id, session))
+		session, err = store.Get(id)
+		require.NoError(t, err)
+
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
+		c.Set(ContextSessionKey, session)
+		c.Set(ContextSessionIDKey, id)
+		backend.before = prepare(store, id)
+		manager.Regenerate(c)
+		backend.before = func() error { return nil }
+		assert.NotEqual(t, id, c.GetString(ContextSessionIDKey))
+		result, err := store.Get(c.GetString(ContextSessionIDKey))
+		require.NoError(t, err)
+		return result, store, id
+	}
+
+	t.Run("no concurrent change", func(t *testing.T) {
+		result, store, id := regenerate(t, func(*Store, string) func() error { return func() error { return nil } })
+		assert.True(t, result.HasIdentity())
+		_, err := store.Get(id)
+		assert.ErrorIs(t, err, ErrSessionNotFound, "the old session is deleted")
+	})
+	for _, step := range []int{1, 2} {
+		t.Run(fmt.Sprintf("logout before swap %d", step), func(t *testing.T) {
+			result, _, _ := regenerate(t, func(store *Store, id string) func() error {
+				calls := 0
+				return func() error {
+					if calls++; calls == step {
+						s, err := store.Get(id)
+						require.NoError(t, err)
+						s.DeleteIdentity()
+						require.NoError(t, store.Update(id, s))
+					}
+					return nil
+				}
+			})
+			assert.False(t, result.HasIdentity())
+		})
+	}
+	t.Run("backend failure", func(t *testing.T) {
+		result, _, _ := regenerate(t, func(*Store, string) func() error {
+			return func() error { return errors.New("backend unavailable") }
+		})
+		assert.False(t, result.HasIdentity())
+	})
 }
