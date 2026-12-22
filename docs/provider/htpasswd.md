@@ -26,10 +26,12 @@ Key features:
 | **SHA256**     | `{SHA256}`      | Medium   | ️ No salt              |
 | **SHA512**     | `{SHA512}`      | Medium   | ️ No salt              |
 | **SHA1**       | `{SHA}`         | Low      | Deprecated             |
-| **Crypt**      | None (13 chars) | Low      | Deprecated             |
+| **Crypt**      | None (13 chars) | Low      | Verify only, see below |
 | **Plain**      | None            | None     | Development only       |
 
-Other formats, such as `$6$`, `{SSHA}` or extended DES crypt, are not supported and never match a password.
+Other formats, such as `$6$`, `{SSHA}` or DES crypt, are not supported and never match a password. `HashTypeCrypt` is a
+weak format of earlier Blueprint releases, not DES crypt. Such hashes can no longer be created
+(`ErrCryptUnsupported`) but still verify; replace them, for example with bcrypt.
 
 ## Container API
 
@@ -250,7 +252,7 @@ go build -o htpasswd main.go
 | `-D`           | Delete the specified user                                              |
 | `-v`           | Verify password for the specified user                                 |
 | `-b`           | Use batch mode (password on command line)                              |
-| `-B algorithm` | Force hash algorithm (bcrypt, apr1, sha, sha256, sha512, crypt, plain) |
+| `-B algorithm` | Force hash algorithm (bcrypt, apr1, sha, sha256, sha512, plain)        |
 | `-h`           | Show help message                                                      |
 | `-version`     | Show version information                                               |
 
@@ -265,7 +267,7 @@ go build -o htpasswd main.go
 
 ### Security Features
 
-- **Timing attack resistance** - Uses `crypto/subtle.ConstantTimeCompare`
+- **Timing attack resistance** - Uses `crypto/subtle.ConstantTimeCompare`, and hashes the password for unknown users too
 - **Thread safety** - All operations are mutex-protected
 - **Input validation** - Comprehensive UTF-8 and constraint checking
 - **Secure defaults** - bcrypt with default cost factor

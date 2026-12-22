@@ -5,6 +5,7 @@ package htpasswd
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -25,7 +26,6 @@ func TestHashPassword(t *testing.T) {
 		{"sha1", HashTypeSHA1, "{SHA}"},
 		{"sha256", HashTypeSHA256, "{SHA256}"},
 		{"sha512", HashTypeSHA512, "{SHA512}"},
-		{"crypt", HashTypeCrypt, ""},
 		{"plain", HashTypePlain, ""},
 		{"argon2", HashTypeArgon2, "$argon2id$"},
 	}
@@ -110,27 +110,18 @@ func TestApacheMD5Specific(t *testing.T) {
 	}
 }
 
-func TestCryptSpecific(t *testing.T) {
-	password := "testpass"
-
-	// Test that crypt hash is 13 characters
-	hash, err := HashCrypt(password)
-	if err != nil {
-		t.Fatalf("hashCrypt failed: %v", err)
+func TestCryptIsVerifyOnly(t *testing.T) {
+	if _, err := HashPassword("password", HashTypeCrypt); !errors.Is(err, ErrCryptUnsupported) {
+		t.Errorf("expected ErrCryptUnsupported, got %v", err)
 	}
 
-	if len(hash) != 13 {
-		t.Errorf("Crypt hash should be 13 characters, got %d: %s", len(hash), hash)
+	// created by v0.11.0
+	const legacy = "abhDEDhnn4e4P"
+	if DetectHashType(legacy) != HashTypeCrypt || !VerifyPassword("password", legacy) {
+		t.Errorf("existing crypt hash should verify: %s", legacy)
 	}
-
-	// Test that verification works
-	if !VerifyCrypt(password, hash) {
-		t.Errorf("Crypt verification failed for hash: %s", hash)
-	}
-
-	// Test that wrong password fails
-	if VerifyCrypt("wrongpass", hash) {
-		t.Errorf("Crypt verification should fail for wrong password")
+	if VerifyPassword("wrongpass", legacy) {
+		t.Error("wrong password should not verify")
 	}
 }
 

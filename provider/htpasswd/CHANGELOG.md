@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+
+- `VerifyUser` takes as long for a user that does not exist, or is disabled, as for one that exists, so the response time
+  no longer reveals usernames. If a file has hashes of different types or costs, every failed login computes one of
+  each.
+- Hashes of type `HashTypeCrypt` can no longer be created: `HashCrypt`, `HashPassword` and `AddUserWithHash` return
+  `ErrCryptUnsupported`. They were a fast MD5-based construction, not DES crypt. Existing hashes still verify; replace
+  them, for example with bcrypt. DES crypt hashes of Apache have never been supported.
+
+
 ## [v0.11.0] - 2026-12-22
 
 ### Security
