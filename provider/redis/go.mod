@@ -3,7 +3,7 @@ module github.com/oddbit-project/blueprint/provider/redis
 go 1.27.5
 
 require (
-	github.com/oddbit-project/blueprint v0.15.0
+	github.com/oddbit-project/blueprint v0.18.0
 	github.com/redis/go-redis/v9 v9.14.0
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.43.0
