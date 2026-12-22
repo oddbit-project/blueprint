@@ -74,6 +74,10 @@ type JWTProvider interface {
 type Claims struct {
 	jwt.RegisteredClaims
 	Data map[string]any `json:"data,omitempty"`
+
+	// IssuedAtNano is the issue time in nanoseconds since the epoch. IssuedAt has a precision of seconds, too coarse
+	// to tell a token issued just before RevokeAllUserTokens from one issued just after
+	IssuedAtNano int64 `json:"iat_ns,omitempty"`
 }
 
 type jwtProvider struct {
@@ -142,7 +146,8 @@ func (j *jwtProvider) GenerateToken(subject string, data map[string]any) (string
 			IssuedAt:  jwt.NewNumericDate(now),
 			ID:        jwtID, // used for revocation
 		},
-		Data: make(map[string]any),
+		Data:         make(map[string]any),
+		IssuedAtNano: now.UnixNano(),
 	}
 
 	// copy optional data
@@ -199,9 +204,7 @@ func (j *jwtProvider) GenerateToken(subject string, data map[string]any) (string
 
 	// Track the token for the user if tracking is enabled
 	if j.cfg.TrackUserTokens && j.revocationManager != nil {
-		if backend, ok := j.revocationManager.backend.(*MemoryRevocationBackend); ok {
-			backend.TrackUserToken(subject, jwtID, expiresAt)
-		}
+		j.revocationManager.backend.TrackUserToken(subject, jwtID, expiresAt)
 	}
 
 	return tokenString, nil
@@ -279,6 +282,9 @@ func (j *jwtProvider) ParseToken(tokenString string) (*Claims, error) {
 		if j.revocationManager != nil && j.revocationManager.IsTokenRevoked(claims.ID) {
 			return nil, ErrTokenAlreadyRevoked
 		}
+		if j.isUserRevoked(claims) {
+			return nil, ErrTokenAlreadyRevoked
+		}
 
 		// Perform mandatory claim validation
 		if err := j.validateMandatoryClaims(claims); err != nil {
@@ -346,7 +352,33 @@ func (j *jwtProvider) Refresh(tokenString string) (string, error) {
 	}
 	
 	// Generate new token with same session ID but new JWT ID
-	return j.GenerateToken(claims.Subject, claims.Data)
+	newToken, err := j.GenerateToken(claims.Subject, claims.Data)
+	if err != nil {
+		return "", err
+	}
+
+	// RevokeAllUserTokens may have run since the old token was parsed; the new one must not outlive it
+	if j.isUserRevoked(claims) {
+		if err := j.RevokeToken(newToken); err != nil && !errors.Is(err, ErrTokenAlreadyRevoked) {
+			return "", err
+		}
+		return "", ErrTokenAlreadyRevoked
+	}
+	return newToken, nil
+}
+
+// isUserRevoked returns true if the token was issued before all tokens of its user were revoked
+func (j *jwtProvider) isUserRevoked(claims *Claims) bool {
+	if j.revocationManager == nil {
+		return false
+	}
+	var issuedAt time.Time // a token without an issue time is older than any revocation
+	if claims.IssuedAtNano != 0 {
+		issuedAt = time.Unix(0, claims.IssuedAtNano)
+	} else if claims.IssuedAt != nil {
+		issuedAt = claims.IssuedAt.Time
+	}
+	return j.revocationManager.IsUserRevoked(claims.Subject, issuedAt)
 }
 
 // getRotationCount safely gets the rotation count from claims data
@@ -417,12 +449,7 @@ func (j *jwtProvider) enforceSessionLimit(userID string) error {
 		return nil
 	}
 
-	backend, ok := j.revocationManager.backend.(*MemoryRevocationBackend)
-	if !ok {
-		return nil
-	}
-
-	tokens := backend.GetUserTokens(userID)
+	tokens := j.revocationManager.backend.GetUserTokens(userID)
 	if len(tokens) >= j.cfg.MaxUserSessions {
 		return ErrMaxSessionsExceeded
 	}
@@ -439,10 +466,15 @@ func (j *jwtProvider) GetActiveUserTokens(userID string) ([]string, error) {
 	return j.revocationManager.backend.GetUserTokens(userID), nil
 }
 
-// RevokeAllUserTokens revokes all tokens for a user
+// RevokeAllUserTokens revokes all tokens issued to a user until now
+// With a revocation backend that does not implement UserRevocationBackend, only tracked tokens can be revoked, and
+// ErrUserRevocationUnsupported is returned if TrackUserTokens is off
 func (j *jwtProvider) RevokeAllUserTokens(userID string) error {
 	if j.revocationManager == nil {
 		return ErrNoRevocationManager
+	}
+	if _, ok := j.revocationManager.backend.(UserRevocationBackend); !ok && !j.cfg.TrackUserTokens {
+		return ErrUserRevocationUnsupported
 	}
 
 	// Revoke all tokens issued before now

@@ -390,6 +390,11 @@ if err != nil {
 // - User logout from all devices
 ```
 
+This revokes every token issued to the user until now, tracked or not, if the revocation backend implements
+`UserRevocationBackend`; `MemoryRevocationBackend` does, but forgets revocations on restart and does not share them
+between processes. With a backend that does not implement it, only tracked tokens are revoked, and
+`ErrUserRevocationUnsupported` is returned if `TrackUserTokens` is off.
+
 ### Complete Session Management Example
 
 ```go
@@ -829,8 +834,8 @@ curve checks still apply. Nothing enforces the following, so check it yourself:
   the new key and fails), then call `signer.GenerateToken`. The `_rotated_at` and `_rotation_count`
   data that `Refresh` adds is not carried over unless you do it.
 - Pass the signer's `RevocationManager` to the verifier so a revocation through either is seen by
-  both. Even then, `RevokeAllUserTokens` with the memory backend revokes only token IDs this process
-  tracked at `GenerateToken`, so it does not reach tokens the retired key minted before a restart.
+  both. `RevokeAllUserTokens` then also covers the tokens of the retired key. With the memory backend,
+  revocations are lost on a restart.
 - `TrackUserTokens` and `MaxUserSessions` have no effect on a verify-only config, because tracking
   happens in `GenerateToken`.
 - Do not mutate a `JWTConfig` after `NewProvider`: the provider keeps the pointer, and flipping

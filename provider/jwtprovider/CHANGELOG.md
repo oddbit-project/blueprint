@@ -6,8 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+
+- `RevokeAllUserTokens` revokes every token issued to the user until now. It covered only tracked tokens, and did
+  nothing with `TrackUserTokens` off, the default. Custom revocation backends get this by implementing the new optional
+  `UserRevocationBackend` interface. Tokens carry a new `iat_ns` claim.
+- Token tracking and `MaxUserSessions` work with every revocation backend. They were silently skipped for all but
+  `MemoryRevocationBackend`.
+
 ### Breaking changes
 
+- `RevokeAllUserTokens` returns `ErrUserRevocationUnsupported` if it would have no effect: a backend without
+  `UserRevocationBackend`, and `TrackUserTokens` off.
 - Requires Go 1.27.5 (was 1.27.4), whose standard library fixes CVE-2026-97050 (`encoding/json`
   excessive memory consumption).
 
