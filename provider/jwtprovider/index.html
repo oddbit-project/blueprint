@@ -4307,6 +4307,10 @@ message pointing at <code>seed-only</code>. Convert an existing key with
 </span><span id="__span-11-10"><a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="c1">// - Security policy changes</span>
 </span><span id="__span-11-11"><a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="c1">// - User logout from all devices</span>
 </span></code></pre></div>
+<p>This revokes every token issued to the user until now, tracked or not, if the revocation backend implements
+<code>UserRevocationBackend</code>; <code>MemoryRevocationBackend</code> does, but forgets revocations on restart and does not share them
+between processes. With a backend that does not implement it, only tracked tokens are revoked, and
+<code>ErrUserRevocationUnsupported</code> is returned if <code>TrackUserTokens</code> is off.</p>
 <h3 id="complete-session-management-example">Complete Session Management Example<a class="headerlink" href="#complete-session-management-example" title="Permanent link">&para;</a></h3>
 <div class="language-go highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="kn">package</span><span class="w"> </span><span class="nx">main</span>
 </span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
@@ -4700,8 +4704,8 @@ curve checks still apply. Nothing enforces the following, so check it yourself:<
   the new key and fails), then call <code>signer.GenerateToken</code>. The <code>_rotated_at</code> and <code>_rotation_count</code>
   data that <code>Refresh</code> adds is not carried over unless you do it.</li>
 <li>Pass the signer's <code>RevocationManager</code> to the verifier so a revocation through either is seen by
-  both. Even then, <code>RevokeAllUserTokens</code> with the memory backend revokes only token IDs this process
-  tracked at <code>GenerateToken</code>, so it does not reach tokens the retired key minted before a restart.</li>
+  both. <code>RevokeAllUserTokens</code> then also covers the tokens of the retired key. With the memory backend,
+  revocations are lost on a restart.</li>
 <li><code>TrackUserTokens</code> and <code>MaxUserSessions</code> have no effect on a verify-only config, because tracking
   happens in <code>GenerateToken</code>.</li>
 <li>Do not mutate a <code>JWTConfig</code> after <code>NewProvider</code>: the provider keeps the pointer, and flipping
@@ -4921,7 +4925,7 @@ curve checks still apply. Nothing enforces the following, so check it yourself:<
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 7, 2026 08:13:21 UTC">December 7, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 18:00:07 UTC">December 22, 2026</span>
   </span>
 
     

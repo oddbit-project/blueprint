@@ -4725,8 +4725,13 @@ round-trip), and marks are also committed on a graceful <code>Close()</code>.</p
 </span><span id="__span-26-11"><a id="__codelineno-26-11" name="__codelineno-26-11" href="#__codelineno-26-11"></a><span class="w">            </span><span class="c1">// PasswordEnvVar: "OAUTH_CLIENT_SECRET",</span>
 </span><span id="__span-26-12"><a id="__codelineno-26-12" name="__codelineno-26-12" href="#__codelineno-26-12"></a><span class="w">        </span><span class="p">},</span>
 </span><span id="__span-26-13"><a id="__codelineno-26-13" name="__codelineno-26-13" href="#__codelineno-26-13"></a><span class="w">    </span><span class="p">},</span>
-</span><span id="__span-26-14"><a id="__codelineno-26-14" name="__codelineno-26-14" href="#__codelineno-26-14"></a><span class="p">}</span>
+</span><span id="__span-26-14"><a id="__codelineno-26-14" name="__codelineno-26-14" href="#__codelineno-26-14"></a><span class="w">    </span><span class="nx">ClientConfig</span><span class="p">:</span><span class="w"> </span><span class="nx">tlsProvider</span><span class="p">.</span><span class="nx">ClientConfig</span><span class="p">{</span>
+</span><span id="__span-26-15"><a id="__codelineno-26-15" name="__codelineno-26-15" href="#__codelineno-26-15"></a><span class="w">        </span><span class="nx">TLSEnable</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="c1">// Required for OAuth</span>
+</span><span id="__span-26-16"><a id="__codelineno-26-16" name="__codelineno-26-16" href="#__codelineno-26-16"></a><span class="w">    </span><span class="p">},</span>
+</span><span id="__span-26-17"><a id="__codelineno-26-17" name="__codelineno-26-17" href="#__codelineno-26-17"></a><span class="p">}</span>
 </span></code></pre></div>
+<p>The provider gets access tokens from <code>OAuthTokenURL</code> with the client credentials grant, and sends only the access token
+to the broker. Use an <code>https</code> token URL: the client secret is sent to it.</p>
 <h2 id="record-builder">Record Builder<a class="headerlink" href="#record-builder" title="Permanent link">&para;</a></h2>
 <p>The fluent builder pattern makes record creation clean and readable:</p>
 <div class="language-go highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="c1">// Simple record</span>
@@ -4901,6 +4906,8 @@ round-trip), and marks are also committed on a graceful <code>Close()</code>.</p
 </span><span id="__span-31-14"><a id="__codelineno-31-14" name="__codelineno-31-14" href="#__codelineno-31-14"></a><span class="nx">ErrNilContext</span><span class="w">           </span><span class="c1">// context is nil</span>
 </span><span id="__span-31-15"><a id="__codelineno-31-15" name="__codelineno-31-15" href="#__codelineno-31-15"></a><span class="nx">ErrMissingAWSRegion</span><span class="w">     </span><span class="c1">// AWS region is required for MSK IAM authentication</span>
 </span><span id="__span-31-16"><a id="__codelineno-31-16" name="__codelineno-31-16" href="#__codelineno-31-16"></a><span class="nx">ErrMissingOAuthTokenURL</span><span class="w"> </span><span class="c1">// OAuth token URL is required for OAuth authentication</span>
+</span><span id="__span-31-17"><a id="__codelineno-31-17" name="__codelineno-31-17" href="#__codelineno-31-17"></a><span class="nx">ErrMissingOAuthClientID</span><span class="w"> </span><span class="c1">// OAuth client ID is required for OAuth authentication</span>
+</span><span id="__span-31-18"><a id="__codelineno-31-18" name="__codelineno-31-18" href="#__codelineno-31-18"></a><span class="nx">ErrOAuthRequiresTLS</span><span class="w">     </span><span class="c1">// OAuth authentication requires tlsEnable</span>
 </span></code></pre></div>
 <h2 id="best-practices">Best Practices<a class="headerlink" href="#best-practices" title="Permanent link">&para;</a></h2>
 <ol>
@@ -4937,7 +4944,7 @@ round-trip), and marks are also committed on a graceful <code>Close()</code>.</p
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 11, 2026 11:39:01 UTC">December 11, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 18:00:07 UTC">December 22, 2026</span>
   </span>
 
     
