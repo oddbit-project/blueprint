@@ -6,10 +6,10 @@ require (
 	github.com/gin-gonic/gin v1.11.0
 	github.com/go-playground/validator/v10 v10.27.0
 	github.com/google/uuid v1.6.0
-	github.com/oddbit-project/blueprint v0.19.0
+	github.com/oddbit-project/blueprint v0.20.0
 	github.com/oddbit-project/blueprint/provider/hmacprovider v0.12.0
-	github.com/oddbit-project/blueprint/provider/htpasswd v0.11.0
-	github.com/oddbit-project/blueprint/provider/jwtprovider v0.12.0
+	github.com/oddbit-project/blueprint/provider/htpasswd v0.12.0
+	github.com/oddbit-project/blueprint/provider/jwtprovider v0.13.0
 	github.com/rs/zerolog v1.35.1
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/time v0.15.0

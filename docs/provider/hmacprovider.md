@@ -552,7 +552,7 @@ func setupServer() {
 	hmacProvider := createHMACProvider()
     
     // Create auth middleware
-	hmacAuth := auth.NewHMACAuthProvider(hmacProvider)
+	hmacAuth := auth.NewHMACAuthProvider(hmacProvider, auth.WithRequireSignedRequest())
     
     // Protected routes
 	api := router.Group("/api")

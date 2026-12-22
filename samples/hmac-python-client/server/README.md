@@ -79,6 +79,7 @@ All protected endpoints require valid HMAC authentication headers:
 - `X-Hmac-Hash`: HMAC-SHA256 signature
 - `X-Hmac-Timestamp`: ISO 8601 timestamp
 - `X-Hmac-Nonce`: Unique request identifier
+- `X-Hmac-Version`: `2`, for a signature that covers the method, path and query
 
 #### User Profile
 - **GET** `/api/protected/profile`
@@ -156,7 +157,8 @@ const (
 
 ### HMAC Authentication
 - **Secret Key**: Shared between server and client
-- **Message Format**: `{timestamp}:{nonce}:{request_body}`
+- **Message Format**: `HMAC-SHA256-REQUEST-V2`, timestamp, nonce, method and request URI, each followed by a newline,
+  then the request body
 - **Hash Algorithm**: HMAC-SHA256
 - **Encoding**: Lowercase hexadecimal
 

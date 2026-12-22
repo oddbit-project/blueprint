@@ -6,6 +6,7 @@ package httpserver
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"reflect"
 	"strings"
 	"sync"
@@ -280,6 +281,29 @@ func FieldValidationError(c *gin.Context, field string, message string) {
 	}})
 }
 
+// contextMaxJSONBodySize is the context key for the limit set by MaxJSONBodySize
+const contextMaxJSONBodySize = "blueprintMaxJSONBodySize"
+
+// MaxJSONBodySize returns a middleware that sets the request body size limit of ValidateJSON, in bytes, for the routes
+// it is added to. A negative size disables the limit, zero selects DefaultMaxJSONBodySize. The last one added applies.
+func MaxJSONBodySize(size int64) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Set(contextMaxJSONBodySize, size)
+		c.Next()
+	}
+}
+
+// limitJSONBody applies the body size limit of the request
+func limitJSONBody(c *gin.Context) {
+	size := c.GetInt64(contextMaxJSONBodySize)
+	if size == 0 {
+		size = DefaultMaxJSONBodySize
+	}
+	if size > 0 && c.Request.Body != nil {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, size)
+	}
+}
+
 // ValidateJSON validates an incoming JSON request against a struct with validation tags
 // It performs two-stage validation:
 // 1. Binding validation using `binding` tags
@@ -332,7 +356,13 @@ func ValidateJSON(c *gin.Context, obj interface{}) bool {
 	registerValidators()
 
 	// Stage 1: Binding validation using `binding` tags
+	limitJSONBody(c)
 	if err := c.ShouldBindJSON(obj); err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			response.Http413(c)
+			return false
+		}
 		var validationErrors []ValidationError
 
 		// Check if it's validator.ValidationErrors

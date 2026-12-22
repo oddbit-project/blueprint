@@ -170,7 +170,6 @@ func main() {
 
 		c.JSON(http.StatusOK, gin.H{
 			"csrf_token": token,
-			"session_id": sess.ID,
 		})
 	})
 

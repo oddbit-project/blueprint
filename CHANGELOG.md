@@ -17,6 +17,47 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+## [v0.20.0] - 2026-12-22
+
+### Module versions
+
+A security release. Released together with core v0.20.0; etcd, httpserver and prometheus require it, the others work
+with earlier core releases:
+
+- `provider/etcd` v0.14.0: encrypted values are bound to their key, and encryption without a key is an error. **Earlier
+  releases cannot read values that this one encrypts: upgrade all clients that share encrypted keys together.**
+- `provider/httpserver` v0.14.0: `ValidateJSON` limits the request body to 10 MiB, session authentication no longer
+  exposes the session ID as `AuthIdentity.ID`, and the non-strict device fingerprint comparison no longer accepts every
+  device in a subnet.
+- `provider/s3` v0.13.0: `PresignPutObject` no longer ignores options, but returns an error. **Use
+  `PresignPutObjectHeaders` for uploads with options.**
+- `provider/jwtprovider` v0.13.0: `MaxUserSessions` and the single use of refreshed tokens hold under concurrency.
+  **Custom revocation backends must revoke atomically and report tokens that are already revoked.**
+- `provider/htpasswd` v0.12.0: the response time no longer reveals usernames, and `HashTypeCrypt` hashes can be verified
+  but not created.
+- `provider/prometheus` v0.13.0: requires httpserver v0.14.0.
+
+The other providers are not released and work with core v0.20.0 at their current versions.
+
+### Security
+
+- `crypt/secure`: AES-256-GCM nonces are now fully random. They were a 4-byte random prefix and a counter that started at
+  zero in every instance, so instances that share a long-lived key could repeat a nonce. The format does not change:
+  existing data still decrypts. A key must not be used for more than 2^32 encryptions.
+- `log`: the `pretty` format escapes control characters, line separators and bidirectional formatting characters in
+  messages, field names and nested values, so request data can no longer forge log lines or send escape sequences to a terminal. A
+  message with line breaks is now printed on one line. The `json` format is not affected.
+
+### Added
+
+- `secure.AES256GCM` has `EncryptWithAAD` and `DecryptWithAAD`, which authenticate additional data. Other
+  implementations of the interface must add them.
+
+### Deprecated
+
+- `secure.ErrNonceExhausted` is no longer returned.
+
+
 ## [v0.19.0] - 2026-12-22
 
 ### Module versions

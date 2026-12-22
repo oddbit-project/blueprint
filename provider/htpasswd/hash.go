@@ -11,6 +11,7 @@ import (
 	"crypto/sha512"
 	"crypto/subtle"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"math/big"
 	"strings"
@@ -23,6 +24,9 @@ import (
 // round, so an unlimited length would let a client use excessive CPU
 const MaxPasswordLength = 1024
 
+// ErrCryptUnsupported is returned when hashing with HashTypeCrypt
+var ErrCryptUnsupported = errors.New("crypt hashes cannot be created, use bcrypt")
+
 // HashType represents the different hash algorithms supported
 type HashType int
 
@@ -32,7 +36,7 @@ const (
 	HashTypeSHA1
 	HashTypeSHA256
 	HashTypeSHA512
-	HashTypeCrypt
+	HashTypeCrypt // verify only; see VerifyCrypt
 	HashTypePlain
 	HashTypeArgon2  // argon2i or argon2id (generates argon2id, verifies both)
 	HashTypeUnknown // unsupported hash format or disabled account; never matches a password
@@ -131,6 +135,30 @@ func DetectHashType(hash string) HashType {
 		return HashTypeCrypt
 	}
 	return HashTypePlain
+}
+
+// hashCostClass returns the same value for hashes that take the same time to verify, or an empty string for a hash that
+// is rejected without computing one
+func hashCostClass(hash string) string {
+	hashType := DetectHashType(hash)
+	switch hashType {
+	case HashTypeUnknown:
+		return ""
+	case HashTypeBcrypt:
+		cost, err := bcrypt.Cost([]byte(hash))
+		if err != nil {
+			return ""
+		}
+		return fmt.Sprintf("%d:%d", hashType, cost)
+	case HashTypeArgon2:
+		parts := strings.Split(hash, "$")
+		if len(parts) != 6 {
+			return ""
+		}
+		return fmt.Sprintf("%d:%s:%s", hashType, parts[1], parts[3])
+	default:
+		return fmt.Sprintf("%d", hashType)
+	}
 }
 
 // HashBcrypt hashes password using bcrypt
@@ -433,24 +461,15 @@ func apacheBase64Encode(data []byte) string {
 	return result.String()
 }
 
-// HashCrypt implements Unix crypt() using DES-based algorithm
+// HashCrypt always returns ErrCryptUnsupported
+//
+// Deprecated: up to v0.11.0 it returned a fast MD5-based hash that no other software can verify. Use HashBcrypt.
 func HashCrypt(password string) (string, error) {
-	// Generate 2-character salt from alphabet
-	const saltChars = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-	salt := make([]byte, 2)
-
-	for i := range salt {
-		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(saltChars))))
-		if err != nil {
-			return "", err
-		}
-		salt[i] = saltChars[n.Int64()]
-	}
-
-	return desCrypt(password, string(salt)), nil
+	return "", ErrCryptUnsupported
 }
 
-// VerifyCrypt verifies crypt hash
+// VerifyCrypt verifies a hash created by HashCrypt up to v0.11.0. It does not verify the DES crypt hashes of Apache
+// or crypt(3), and only the first 8 bytes of the password count. Replace such hashes, for example with bcrypt
 func VerifyCrypt(password, hash string) bool {
 	if len(hash) != 13 {
 		return false
@@ -462,17 +481,13 @@ func VerifyCrypt(password, hash string) bool {
 	return subtle.ConstantTimeCompare([]byte(expectedHash), []byte(hash)) == 1
 }
 
-// desCrypt implements a simplified DES-based crypt algorithm
-// Note: This is a simplified version for compatibility
+// desCrypt implements the MD5-based construction of HashCrypt up to v0.11.0. It is not DES crypt, and is kept only to
+// verify existing hashes
 func desCrypt(password, salt string) string {
 	// Truncate password to 8 characters (DES limitation)
 	if len(password) > 8 {
 		password = password[:8]
 	}
-
-	// This is a simplified implementation
-	// Real DES crypt would use actual DES encryption with salt-modified S-boxes
-	// For cross-platform compatibility, we use a deterministic hash approach
 
 	const alphabet = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 

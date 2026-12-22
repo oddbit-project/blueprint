@@ -6,6 +6,7 @@ package s3
 import (
 	"context"
 	"io"
+	"net/http"
 	"time"
 
 	"github.com/minio/minio-go/v7"
@@ -63,6 +64,10 @@ const (
 	ErrInvalidObjectKey    = utils.Error("invalid object key")
 	ErrClientNotConnected  = utils.Error("client not connected")
 	ErrEmptyCopyResult     = utils.Error("copy returned no result")
+	// ErrPresignOptions is returned by PresignPutObject if options are given, as it cannot return the headers they need
+	ErrPresignOptions = utils.Error("PresignPutObject does not support options, use PresignPutObjectHeaders")
+	// ErrInvalidPresignOptions is returned by PresignPutObjectHeaders for options that cannot be signed
+	ErrInvalidPresignOptions = utils.Error("invalid object options for presigned upload")
 )
 
 // ObjectVersion identifies the object version a put or copy wrote.
@@ -243,6 +248,7 @@ type BucketInterface interface {
 	// Pre-signed URLs
 	PresignGetObject(ctx context.Context, name string, expiry time.Duration) (string, error)
 	PresignPutObject(ctx context.Context, name string, expiry time.Duration, opts ...ObjectOptions) (string, error)
+	PresignPutObjectHeaders(ctx context.Context, name string, expiry time.Duration, opts ObjectOptions) (string, http.Header, error)
 	PresignHeadObject(ctx context.Context, name string, expiry time.Duration) (string, error)
 
 	// Object Lock / WORM operations

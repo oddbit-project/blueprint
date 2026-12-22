@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.14.0] - 2026-12-22
+
+Requires Blueprint core v0.20.0, `provider/htpasswd` v0.12.0 and `provider/jwtprovider` v0.13.0, which carry security
+fixes.
+
+### Security
+
+- `ValidateJSON` limits the request body to 10 MiB and responds with status 413 if it is larger. Change the limit with
+  the new `ServerConfig.MaxJSONBodySize` (`maxJsonBodySize`), or for some routes with the new middleware
+  `MaxJSONBodySize`; a negative size disables it.
+- With session authentication, `AuthIdentity.ID` no longer holds the session ID, which is a credential.
+- The non-strict device fingerprint comparison no longer accepts every device in the same subnet: the user agent and,
+  if configured, the timezone and location must match too. A request without an
+  `X-Timezone` header is still accepted from the same subnet (or address, if subnets are not used).
+
+### Breaking changes
+
+- With session authentication, `AuthIdentity.ID` is empty unless the stored identity implements the new
+  `auth.SessionIdentifier` (`GetID() string`).
+- A session with device fingerprinting now fails the non-strict comparison after the browser's user agent changes, for
+  example after an update, or if the timezone changes.
+
+### Added
+
+- `response.Http413`.
+
+
 ## [v0.13.0] - 2026-12-22
 
 Requires Blueprint core v0.19.0 (uses `kv.AtomicSwapper`), `provider/hmacprovider` v0.12.0 (uses

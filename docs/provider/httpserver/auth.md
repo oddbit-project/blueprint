@@ -32,7 +32,7 @@ All authentication providers store a unified `AuthIdentity` in the gin context a
 ```go
 type AuthIdentity struct {
     Method string // "jwt", "hmac", "basic", "session", "token"
-    ID     string // User/entity identifier
+    ID     string // User/entity identifier; empty for sessions unless the identity has a GetID() string method
     Extra  any    // Provider-specific data (e.g., JWT claims, session identity)
 }
 
@@ -317,20 +317,26 @@ High-security authentication using HMAC-SHA256 signatures with replay protection
 
 ```go
 import (
+    "github.com/oddbit-project/blueprint/crypt/secure"
     "github.com/oddbit-project/blueprint/provider/httpserver/auth"
     "github.com/oddbit-project/blueprint/provider/hmacprovider"
 )
 
-// Create credential configuration
-credential := secure.DefaultCredentialConfig{
-    Password: "your-hmac-secret",
+// Create credential
+key, err := secure.GenerateKey()
+if err != nil {
+    return err
+}
+secret, err := secure.NewCredential([]byte("your-hmac-secret"), key, false)
+if err != nil {
+    return err
 }
 
 // Configure HMAC provider
-hmacProvider := hmacprovider.NewHmacProvider(credential)
+hmacProvider := hmacprovider.NewHmacProvider(hmacprovider.NewSingleKeyProvider("key-id", secret))
 
-// Create auth provider
-authHMAC := auth.NewHMACAuthProvider(hmacProvider)
+// Create auth provider; the option rejects signatures that do not cover the method, path and query
+authHMAC := auth.NewHMACAuthProvider(hmacProvider, auth.WithRequireSignedRequest())
 server.UseAuth(authHMAC)
 ```
 
@@ -360,25 +366,22 @@ The signature covers the method, path, query, timestamp, nonce and body; see
 - **Cryptographic Integrity**: HMAC-SHA256 signature verification
 - **Replay Protection**: Timestamp validation prevents old request reuse
 - **Duplicate Protection**: Nonce validation prevents request duplication  
-- **Body Integrity**: Full request body included in signature calculation
+- **Request Integrity**: Method, path, query and full request body included in the version 2 signature
 - **Comprehensive Logging**: Request authentication events with client details
 
 #### Handler Access
 
 ```go
 func hmacProtectedHandler(c *gin.Context) {
-    // Check authentication flag
-    authenticated, exists := c.Get("AuthFlag")
-    if !exists || !authenticated.(bool) {
+    // Get the authenticated key ID and the signature metadata
+    keyId, timestamp, nonce, ok := auth.GetHMACDetails(c)
+    if !ok {
         c.JSON(401, gin.H{"error": "Authentication failed"})
         return
     }
     
-    // Get authentication metadata
-    timestamp, _ := c.Get("AuthTimestamp")
-    nonce, _ := c.Get("AuthNonce")
-    
     c.JSON(200, gin.H{
+        "key_id": keyId,
         "message": "HMAC authentication successful",
         "timestamp": timestamp,
         "nonce": nonce,

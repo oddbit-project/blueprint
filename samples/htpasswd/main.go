@@ -18,7 +18,7 @@ var (
 	deleteUser  = flag.Bool("D", false, "Delete the specified user")
 	verifyUser  = flag.Bool("v", false, "Verify password for the specified user")
 	batchMode   = flag.Bool("b", false, "Use batch mode (password on command line)")
-	algorithm   = flag.String("B", "bcrypt", "Force the hash algorithm (bcrypt, apr1, sha, sha256, sha512, crypt, plain)")
+	algorithm   = flag.String("B", "bcrypt", "Force the hash algorithm (bcrypt, apr1, sha, sha256, sha512, plain)")
 	showHelp    = flag.Bool("h", false, "Show this help message")
 	showVersion = flag.Bool("version", false, "Show version information")
 )
@@ -96,7 +96,7 @@ OPTIONS:
     -D           Delete the specified user
     -v           Verify password for the specified user
     -b           Use batch mode (password on command line)
-    -B algorithm Force the hash algorithm (bcrypt, apr1, sha, sha256, sha512, crypt, plain)
+    -B algorithm Force the hash algorithm (bcrypt, apr1, sha, sha256, sha512, plain)
     -h           Show this help message
     -version     Show version information
 
@@ -253,8 +253,6 @@ func parseAlgorithm(alg string) (htpasswd.HashType, error) {
 		return htpasswd.HashTypeSHA256, nil
 	case "sha512":
 		return htpasswd.HashTypeSHA512, nil
-	case "crypt":
-		return htpasswd.HashTypeCrypt, nil
 	case "plain":
 		return htpasswd.HashTypePlain, nil
 	default:

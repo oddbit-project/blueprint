@@ -7,6 +7,16 @@ import (
 	"errors"
 	"github.com/oddbit-project/blueprint/crypt/secure"
 	tlsProvider "github.com/oddbit-project/blueprint/provider/tls"
+	"github.com/oddbit-project/blueprint/utils"
+)
+
+const (
+	// ErrMissingEncryptionKey is returned if encryption is enabled with an empty key
+	ErrMissingEncryptionKey = utils.Error("enableEncryption requires encryptionKey")
+	// ErrValueBoundToKey is returned by DecodeValue for a value that can only be decrypted with its key name
+	ErrValueBoundToKey = utils.Error("value is bound to its key, use DecodeKeyValue")
+	// ErrValueNotBound is returned with RequireKeyBinding for an encrypted value that is not bound to its key
+	ErrValueNotBound = utils.Error("encrypted value is not bound to its key")
 )
 
 // Config holds the configuration for connecting to etcd.
@@ -34,6 +44,10 @@ type Config struct {
 	EnableEncryption bool `json:"enableEncryption"`
 	// EncryptionKey is the key used for client-side encryption (required if EnableEncryption is true)
 	EncryptionKey []byte `json:"encryptionKey"`
+	// RequireKeyBinding rejects encrypted values that are not bound to their key, which releases before v0.14.0 wrote
+	// and PrepareValue still creates. Such a value can be copied to another key unnoticed. Enable it once every
+	// value has been written again
+	RequireKeyBinding bool `json:"requireKeyBinding"`
 
 	// MaxCallSendMsgSize is the maximum size of messages sent to etcd
 	MaxCallSendMsgSize int `json:"maxCallSendMsgSize"`
@@ -113,10 +127,21 @@ func (c *Config) WithDialTimeout(timeoutSeconds int) *Config {
 	return c
 }
 
+// validateEncryption fails if encryption is enabled without a key
+func (c *Config) validateEncryption() error {
+	if c.EnableEncryption && len(c.EncryptionKey) == 0 {
+		return ErrMissingEncryptionKey
+	}
+	return nil
+}
+
 // Validate checks if the configuration is valid and returns an error if not.
 func (c *Config) Validate() error {
 	if len(c.Endpoints) == 0 {
 		return errors.New("no etcd endpoints provided")
+	}
+	if err := c.validateEncryption(); err != nil {
+		return err
 	}
 	return c.ValidateEnabled()
 }

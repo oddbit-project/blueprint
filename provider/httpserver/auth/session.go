@@ -12,6 +12,11 @@ import (
 
 type authSession struct{}
 
+// SessionIdentifier can be implemented by identities stored in a session, to provide AuthIdentity.ID
+type SessionIdentifier interface {
+	GetID() string
+}
+
 // NewAuthSession creates a new auth session
 // gobIdentityTypes are optional identity types for user identity that need to be registered
 // with gob() for correct serialization/deserialization
@@ -32,17 +37,14 @@ func (i *authSession) CanAccess(c *gin.Context) bool {
 	if !exists || identity == nil {
 		return false
 	}
-	raw, ok := c.Get(session.ContextSessionKey)
-	if !ok {
-		return false
-	}
-	sess, ok := raw.(*session.SessionData)
-	if !ok {
-		return false
+	// the session ID is a credential, and is never used as the ID
+	var id string
+	if identifier, ok := identity.(SessionIdentifier); ok {
+		id = identifier.GetID()
 	}
 	c.Set(ContextAuthIdentity, &AuthIdentity{
 		Method: "session",
-		ID:     sess.ID,
+		ID:     id,
 		Extra:  identity,
 	})
 	return true

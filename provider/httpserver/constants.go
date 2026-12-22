@@ -8,4 +8,7 @@ const (
 	ServerDefaultWriteTimeout = 60
 	ServerDefaultPort         = 5000
 	ServerDefaultName         = "http"
+
+	// DefaultMaxJSONBodySize is the request body size limit of ValidateJSON, in bytes
+	DefaultMaxJSONBodySize = 10 * 1024 * 1024
 )

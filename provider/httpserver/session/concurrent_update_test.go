@@ -372,14 +372,14 @@ func TestRegenerateDoesNotSaveIdentityUnderOldID(t *testing.T) {
 	router.Use(manager.Middleware())
 	router.GET("/", func(c *gin.Context) {
 		oldID = c.GetString(ContextSessionIDKey)
-		Get(c).SetIdentity("bob")
+		Get(c).SetIdentity("bob@example.com")
 		manager.Regenerate(c)
 		newID = c.GetString(ContextSessionIDKey)
 	})
 	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
 
 	for _, data := range backend.written[oldID] {
-		assert.NotContains(t, data, "bob")
+		assert.NotContains(t, data, "bob@example.com") // "@" cannot occur in the session ID
 	}
 	session, err := store.Get(newID)
 	require.NoError(t, err)

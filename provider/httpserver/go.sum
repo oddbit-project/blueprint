@@ -143,10 +143,10 @@ github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd h1:TRLaZ9cD/w
 github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd/go.mod h1:6dJC0mAP4ikYIbvyc7fijjWJddQyLn8Ig3JB5CqoB9Q=
 github.com/modern-go/reflect2 v1.0.2 h1:xBagoLtFs94CBntxluKeaWgTMpvLxC4ur3nMaC9Gz0M=
 github.com/modern-go/reflect2 v1.0.2/go.mod h1:yWuevngMOJpCy52FWWMvUC8ws7m/LJsjYzDa0/r8luk=
-github.com/oddbit-project/blueprint/provider/htpasswd v0.11.0 h1:HLXn48tvTDzugLwxd6OQEzspLgLTzqMnxZU+L83En34=
-github.com/oddbit-project/blueprint/provider/htpasswd v0.11.0/go.mod h1:TL2sPHNy4tiN8iNNTUlUSNA7GZHCCmZEZ9/Kj95W8zs=
-github.com/oddbit-project/blueprint/provider/jwtprovider v0.12.0 h1:M8Kgd8I8iKcxI24GJ1KD8W0VMB+rXAjnA6UROr/2SoQ=
-github.com/oddbit-project/blueprint/provider/jwtprovider v0.12.0/go.mod h1:RpksZjeTLYRzLjpP7CJeMuwr23QmqO1mzHhxuHm8kiU=
+github.com/oddbit-project/blueprint/provider/htpasswd v0.12.0 h1:T6iEU5M65/blgpjk23Q2IahkBaIj7AlZhkyFNYwNcg4=
+github.com/oddbit-project/blueprint/provider/htpasswd v0.12.0/go.mod h1:32lT2u7VZib3+vaFBPQK6cImkDr1+JQd0FRpkHrAzf0=
+github.com/oddbit-project/blueprint/provider/jwtprovider v0.13.0 h1:zk0Xllb5061KkNa1ccHVdktZvkKEyOiuhWTBHbj8Gxk=
+github.com/oddbit-project/blueprint/provider/jwtprovider v0.13.0/go.mod h1:RpksZjeTLYRzLjpP7CJeMuwr23QmqO1mzHhxuHm8kiU=
 github.com/oddbit-project/blueprint/provider/redis v0.13.0 h1:Lw+0iVTPx3YSO8jVI963cBgPshaA79wr5CRedcLbnZQ=
 github.com/oddbit-project/blueprint/provider/redis v0.13.0/go.mod h1:IVcisBhzdNuVBtoKYuAfvWThVoQg2W4tbKdMyinWT4I=
 github.com/opencontainers/go-digest v1.0.0 h1:apOUWs51W5PlhuyGyz9FCeeBIOUDA/6nW8Oi/yOhh5U=

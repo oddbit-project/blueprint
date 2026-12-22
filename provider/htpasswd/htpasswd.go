@@ -23,6 +23,8 @@ type Entry struct {
 type Container struct {
 	entries map[string]*Entry
 	mutex   sync.RWMutex
+
+	decoys map[string]string // hash cost class -> hash of an entry; nil if it must be built again
 }
 
 // NewContainer creates a new htpasswd container
@@ -52,6 +54,7 @@ func NewFromReader(src io.Reader) (*Container, error) {
 func (c *Container) Read(src io.Reader) error {
 	c.mutex.Lock()
 	defer c.mutex.Unlock()
+	c.decoys = nil
 
 	scanner := bufio.NewScanner(src)
 	lineNum := 0
@@ -134,6 +137,7 @@ func (c *Container) AddUser(username, hash string) error {
 		Username: username,
 		Hash:     hash,
 	}
+	c.decoys = nil
 
 	return nil
 }
@@ -148,6 +152,7 @@ func (c *Container) DeleteUser(username string) error {
 	}
 
 	delete(c.entries, username)
+	c.decoys = nil
 	return nil
 }
 
@@ -208,11 +213,39 @@ func (c *Container) VerifyUser(username string, password string) (bool, error) {
 	}
 
 	entry, err := c.GetUser(username)
-	if err != nil {
-		return false, err
+	hash := ""
+	if err == nil {
+		hash = entry.Hash
+		if VerifyPassword(password, hash) {
+			return true, nil
+		}
 	}
 
-	return VerifyPassword(password, entry.Hash), nil
+	// A failed login hashes the password once per cost class in the file, whether or not the user exists. Otherwise the
+	// response time would reveal which usernames do
+	class := hashCostClass(hash)
+	for decoyClass, decoy := range c.decoyHashes() {
+		if decoyClass != class {
+			VerifyPassword(password, decoy)
+		}
+	}
+	return false, err
+}
+
+// decoyHashes returns the hash of one entry for each cost class in the container
+func (c *Container) decoyHashes() map[string]string {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+
+	if c.decoys == nil {
+		c.decoys = make(map[string]string)
+		for _, entry := range c.entries {
+			if class := hashCostClass(entry.Hash); class != "" {
+				c.decoys[class] = entry.Hash
+			}
+		}
+	}
+	return c.decoys // never modified, only replaced
 }
 
 // AddUserWithHash adds a user and password

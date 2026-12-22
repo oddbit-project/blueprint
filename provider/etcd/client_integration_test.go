@@ -247,6 +247,17 @@ func TestPutAndGetWithEncryption(t *testing.T) {
 	assert.NotEqual(t, value, rawValue, "Raw value should be encrypted")
 	assert.True(t, len(rawValue) > len(value), "Encrypted value should be longer")
 
+	// A value copied to another key must not decrypt, while MoveKey encrypts it for the new key
+	require.NoError(t, plainClient.Put(ctx, "/test/other", rawValue))
+	_, err = client.Get(ctx, "/test/other")
+	assert.Error(t, err)
+	_, err = client.ListWithValues(ctx, "/test/")
+	assert.Error(t, err)
+	require.NoError(t, client.MoveKey(ctx, key, "/test/moved"))
+	got, err = client.Get(ctx, "/test/moved")
+	require.NoError(t, err)
+	assert.Equal(t, value, got)
+
 	// Cleanup
 	_, err = client.Delete(ctx, key)
 	require.NoError(t, err)

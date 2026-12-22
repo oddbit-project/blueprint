@@ -34,6 +34,9 @@ type ServerConfig struct {
 	Debug          bool     `json:"debug"`
 	ServerName     string   `json:"serverName"`
 	TrustedProxies []string `json:"trustedProxies"`
+	// MaxJSONBodySize is the request body size limit of ValidateJSON, in bytes; zero selects DefaultMaxJSONBodySize,
+	// a negative value disables the limit
+	MaxJSONBodySize int64 `json:"maxJsonBodySize"`
 	tlsProvider.ServerConfig
 }
 
@@ -159,6 +162,10 @@ func NewServer(cfg *ServerConfig, logger *log.Logger) (*Server, error) {
 	// always set, as gin trusts every peer by default; an empty list trusts none
 	if err = router.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		return nil, err
+	}
+
+	if cfg.MaxJSONBodySize != 0 {
+		router.Use(MaxJSONBodySize(cfg.MaxJSONBodySize))
 	}
 
 	result := &Server{

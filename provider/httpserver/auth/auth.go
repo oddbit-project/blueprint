@@ -17,7 +17,8 @@ const (
 type AuthIdentity struct {
 	// Method identifies which auth mechanism succeeded (e.g. "jwt", "hmac", "basic", "session", "token")
 	Method string
-	// ID is the primary identifier (JWT subject/ID, HMAC keyId, username, etc.)
+	// ID is the primary identifier (JWT subject/ID, HMAC keyId, username, etc.). With session authentication it is
+	// the result of GetID, if the identity implements SessionIdentifier, or empty
 	ID string
 	// Extra holds method-specific data (JWT claims, HMAC details, etc.)
 	Extra any

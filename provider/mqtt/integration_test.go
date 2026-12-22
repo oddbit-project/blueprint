@@ -51,7 +51,7 @@ func (s *MQTTIntegrationTestSuite) SetupSuite() {
 		ExposedPorts: []string{"1883/tcp"},
 		Cmd: []string{
 			"sh", "-c",
-			"echo 'listener 1883\nallow_anonymous true\nlog_dest stdout' > /mosquitto/config/mosquitto.conf && mosquitto -c /mosquitto/config/mosquitto.conf",
+			"mkdir -p /etc/mosquitto && echo 'listener 1883\nallow_anonymous true\nlog_dest stdout' > /etc/mosquitto/mosquitto.conf && mosquitto -c /etc/mosquitto/mosquitto.conf",
 		},
 		WaitingFor: wait.ForAll(
 			wait.ForListeningPort("1883/tcp"),

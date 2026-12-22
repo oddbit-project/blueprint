@@ -26,8 +26,12 @@ Key features:
 | **SHA256**     | `{SHA256}`      | Medium   | ️ No salt              |
 | **SHA512**     | `{SHA512}`      | Medium   | ️ No salt              |
 | **SHA1**       | `{SHA}`         | Low      | Deprecated             |
-| **Crypt**      | None (13 chars) | Low      | Deprecated             |
+| **Crypt**      | None (13 chars) | Low      | Verify only, see below |
 | **Plain**      | None            | None     | Development only       |
+
+Other formats, such as `$6$`, `{SSHA}` or DES crypt, are not supported and never match a password. `HashTypeCrypt` is a
+weak format of earlier Blueprint releases, not DES crypt. Such hashes can no longer be created
+(`ErrCryptUnsupported`) but still verify; replace them, for example with bcrypt.
 
 ## Container API
 
@@ -191,8 +195,9 @@ err = htpasswd.ValidatePassword("\xFF\xFE") // Not valid - invalid UTF-8
 
 **Username constraints:**
 
-- Must not be empty (after trimming whitespace)
-- Cannot contain colon (`:`) character
+- Must not be empty
+- Cannot contain colon (`:`) or control characters
+- Cannot start or end with whitespace, or start with `#`
 - Maximum 255 bytes length
 - Must be valid UTF-8
 
@@ -201,7 +206,7 @@ err = htpasswd.ValidatePassword("\xFF\xFE") // Not valid - invalid UTF-8
 - Must not be empty
 - Maximum 1024 bytes length (`MaxPasswordLength`)
 - Must be valid UTF-8
-- A plaintext password cannot start with `$`, `{`, `*` or `!`
+- A plaintext password cannot start with `$`, `{`, `*` or `!`, or be 20 characters long and start with `_`
 
 An entry that starts with one of those characters and is not a supported hash, such as `$6$...` or a disabled account
 (`*`, `!`), is detected as `HashTypeUnknown` and never matches a password.
@@ -247,7 +252,7 @@ go build -o htpasswd main.go
 | `-D`           | Delete the specified user                                              |
 | `-v`           | Verify password for the specified user                                 |
 | `-b`           | Use batch mode (password on command line)                              |
-| `-B algorithm` | Force hash algorithm (bcrypt, apr1, sha, sha256, sha512, crypt, plain) |
+| `-B algorithm` | Force hash algorithm (bcrypt, apr1, sha, sha256, sha512, plain)        |
 | `-h`           | Show help message                                                      |
 | `-version`     | Show version information                                               |
 
@@ -262,7 +267,7 @@ go build -o htpasswd main.go
 
 ### Security Features
 
-- **Timing attack resistance** - Uses `crypto/subtle.ConstantTimeCompare`
+- **Timing attack resistance** - Uses `crypto/subtle.ConstantTimeCompare`, and hashes the password for unknown users too
 - **Thread safety** - All operations are mutex-protected
 - **Input validation** - Comprehensive UTF-8 and constraint checking
 - **Secure defaults** - bcrypt with default cost factor

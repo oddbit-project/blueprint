@@ -564,6 +564,9 @@ cfg := &franz.BaseConfig{
             Password: "client-secret",
         },
     },
+    ClientConfig: tlsProvider.ClientConfig{
+        TLSEnable: true, // Required for OAuth
+    },
 }
 ```
 

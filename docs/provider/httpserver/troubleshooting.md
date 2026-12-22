@@ -230,7 +230,6 @@ func debugSessionStorage(c *gin.Context) {
     sess := session.Get(c)
     
     log.Info("Session info",
-        "id", sess.ID,
         "created", sess.Created,
         "lastAccessed", sess.LastAccessed,
         "values", sess.Values)
@@ -381,6 +380,9 @@ func debugRateLimit(c *gin.Context) {
         "x-real-ip", realIP)
 }
 ```
+
+Behind a reverse proxy, all clients share the limit of the proxy's address unless it is listed in `trustedProxies`:
+`X-Forwarded-For` and `X-Real-IP` are ignored by default. List only your own proxies, or clients can choose their address.
 
 ### Middleware Issues
 

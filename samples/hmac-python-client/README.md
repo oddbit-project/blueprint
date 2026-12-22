@@ -87,6 +87,9 @@ is_valid = client.sha256_verify(data: bytes, signature: str) -> bool
 # Secure HMAC signing (with timestamp/nonce)
 hash_value, timestamp, nonce = client.sign256(data: bytes) -> Tuple[str, str, str]
 is_valid = client.verify256(data: bytes, hash_value: str, timestamp: str, nonce: str) -> bool
+
+# HTTP request signing, used by the HTTP methods above (also covers the method, path and query)
+hash_value, timestamp, nonce = client.sign_request256(method: str, request_uri: str, body: bytes) -> Tuple[str, str, str]
 ```
 
 ## Configuration
@@ -181,14 +184,15 @@ This client is designed to work with Blueprint framework servers using the HMAC 
 
 ```go
 // Go server setup
-hmacProvider := hmacprovider.NewContainer(keyProvider, store)
-router.Use(auth.AuthMiddleware(auth.NewHMACAuthProvider(hmacProvider)))
+hmacProvider := hmacprovider.NewHmacProvider(keyProvider, hmacprovider.WithNonceStore(store))
+router.Use(auth.AuthMiddleware(auth.NewHMACAuthProvider(hmacProvider, auth.WithRequireSignedRequest())))
 ```
 
 The Python client generates signatures in the exact format expected by the Go server:
 
-1. **Message Format**: `{timestamp}:{nonce}:{request_body}`
-2. **Headers**: `X-Hmac-Hash`, `X-Hmac-Timestamp`, `X-Hmac-Nonce`
+1. **Message Format**: `HMAC-SHA256-REQUEST-V2`, timestamp, nonce, method and request URI, each followed by a newline,
+   then the request body
+2. **Headers**: `X-HMAC-Hash`, `X-HMAC-Timestamp`, `X-HMAC-Nonce`, `X-HMAC-Version: 2`
 3. **Timestamp Format**: ISO 8601 with timezone
 4. **Hash Format**: Lowercase hexadecimal
 

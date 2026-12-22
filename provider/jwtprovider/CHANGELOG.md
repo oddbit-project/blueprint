@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.13.0] - 2026-12-22
+
+Requires Blueprint core v0.11.0 or later.
+
+### Security
+
+- Concurrent logins can no longer exceed `MaxUserSessions`: the token is counted and tracked in one step, before it is
+  signed. With a custom backend shared by several processes, implement the new `SessionLimitBackend`; otherwise the
+  limit is exact only within a `RevocationManager`.
+- Concurrent `Refresh` calls can no longer turn one token into several: only one succeeds, the others return
+  `ErrTokenAlreadyRevoked`.
+
+### Breaking changes
+
+- `RevocationBackend.RevokeToken` must check and revoke in one atomic operation and return `ErrTokenAlreadyRevoked` for a
+  token that is already revoked. `MemoryRevocationBackend` now does. With a backend that does not, a token can be
+  refreshed more than once if processes share the backend.
+
+
 ## [v0.12.0] - 2026-12-22
 
 Requires Blueprint core v0.11.0 or later.

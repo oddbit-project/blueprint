@@ -14,7 +14,10 @@ import (
 	"io"
 	"os"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
+	"unicode"
 )
 
 // logContextKeyType is a private type for the logger context key, to avoid
@@ -120,6 +123,69 @@ func DisableFileAppend(cfg *Config) *Config {
 	return cfg
 }
 
+// escapeMessage escapes the control characters of the message of a pretty-printed event, and of its field names and
+// nested values. The console writer already quotes string values
+func escapeMessage(evt map[string]interface{}) error {
+	for k, v := range evt {
+		if k == zerolog.MessageFieldName {
+			if msg, ok := v.(string); ok {
+				evt[k] = escapeControl(msg)
+			}
+			continue
+		}
+		switch v.(type) {
+		case []interface{}, map[string]interface{}:
+			v = escapeNested(v)
+			evt[k] = v
+		}
+		if escaped := escapeControl(k); escaped != k {
+			delete(evt, k)
+			evt[escaped] = v
+		}
+	}
+	return nil
+}
+
+// escapeNested escapes the strings in arrays and maps, which the console writer prints as JSON. JSON encoding leaves
+// some control characters as they are
+func escapeNested(v interface{}) interface{} {
+	switch value := v.(type) {
+	case string:
+		return escapeControl(value)
+	case []interface{}:
+		for i := range value {
+			value[i] = escapeNested(value[i])
+		}
+	case map[string]interface{}:
+		escaped := make(map[string]interface{}, len(value))
+		for k, item := range value {
+			escaped[escapeControl(k)] = escapeNested(item)
+		}
+		return escaped
+	}
+	return v
+}
+
+// escapeControl escapes control characters, line separators and bidirectional formatting characters
+func escapeControl(s string) string {
+	unsafe := func(r rune) bool {
+		return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || unicode.Is(unicode.Bidi_Control, r)
+	}
+	if !strings.ContainsFunc(s, unsafe) {
+		return s
+	}
+	var b strings.Builder
+	for _, r := range s {
+		if unsafe(r) {
+			quoted := strconv.QuoteRuneToASCII(r)
+			b.WriteString(quoted[1 : len(quoted)-1])
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
 // buildLogWriter configures the logger output based on config
 func buildLogWriter(cfg *Config) (io.Writer, error) {
 	var consoleWriter io.Writer
@@ -130,6 +196,8 @@ func buildLogWriter(cfg *Config) (io.Writer, error) {
 			Out:        os.Stdout,
 			TimeFormat: cfg.TimeFormat,
 			NoColor:    cfg.NoColor,
+			// a message can contain request data; escaped, it cannot forge log lines or control the terminal
+			FormatPrepare: escapeMessage,
 		}
 	} else {
 		consoleWriter = os.Stdout
@@ -168,6 +236,7 @@ func buildLogWriter(cfg *Config) (io.Writer, error) {
 			fileWriter = zerolog.NewConsoleWriter(func(w *zerolog.ConsoleWriter) {
 				w.TimeFormat = cfg.TimeFormat
 				w.Out = file
+				w.FormatPrepare = escapeMessage
 			})
 		} else {
 			fileWriter = file

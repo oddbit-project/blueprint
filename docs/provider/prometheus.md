@@ -143,7 +143,7 @@ func main() {
 | `WriteTimeout`       | `writeTimeout`   | `int`      | `60`           | `http.Server.WriteTimeout`, in seconds                           |
 | `Debug`              | `debug`          | `bool`     | `false`        | gin debug mode; when `false`, gin is switched to release mode     |
 | `ServerName`         | `serverName`     | `string`   | `"prometheus"` | Server name, used for the request logger when no logger is given |
-| `TrustedProxies`     | `trustedProxies` | `[]string` | `[]`           | Trusted proxy addresses for gin                                  |
+| `TrustedProxies`     | `trustedProxies` | `[]string` | `[]`           | Trusted proxy addresses; empty trusts none                       |
 | `TLSEnable` and other `tls*` fields | see [TLS provider](tls.md) | | disabled | Server TLS options (embedded `tls.ServerConfig`)         |
 
 `Validate()` replaces a zero `Port` with `DefaultPort` (`2220`) and then delegates to

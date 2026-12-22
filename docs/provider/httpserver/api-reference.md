@@ -17,6 +17,7 @@ type ServerConfig struct {
     Debug          bool     `json:"debug"`          // Enable debug mode (default: false)
     ServerName     string   `json:"serverName"`     // Server name identifier (default: "http")
     TrustedProxies []string `json:"trustedProxies"` // List of trusted proxy IPs/CIDRs (default: none, X-Forwarded-For is ignored)
+    MaxJSONBodySize int64   `json:"maxJsonBodySize"` // Body size limit of ValidateJSON in bytes (default: 10 MiB, negative: none)
     tlsProvider.ServerConfig                         // TLS configuration
 }
 ```

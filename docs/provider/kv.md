@@ -15,6 +15,8 @@ changing the consuming code.
 - **Atomic Set-If-Not-Exists**: The optional `kv.AtomicSetter` interface (`SetNX`) is implemented by the in-memory
   backend and by `*redis.Client`
 - **Atomic Set-If-Exists**: The optional `kv.AtomicUpdater` interface (`SetXX`) is implemented by the same backends
+- **Atomic Compare-And-Swap**: The optional `kv.AtomicSwapper` interface (`CompareAndSwap`) is implemented by the same
+  backends
 - **Pluggable**: Any type implementing the five methods can be used as a backend (e.g. `*redis.Client`)
 
 ## Installation
@@ -386,9 +388,9 @@ type AtomicUpdater interface {
 ```
 
 Optional interface for backends that support an atomic set-if-exists. `SetXX` stores `v` under `k` with `ttl` only if
-`k` already exists, and returns `true` if the value was stored. The HTTP session store uses it so that a request in
-flight cannot restore a session deleted by a logout; with a backend that does not implement it, the store checks and
-then writes, which leaves a short window. Implemented by the in-memory backend and by `*redis.Client`
+`k` already exists, and returns `true` if the value was stored. The HTTP session store uses it when the backend does not
+implement `AtomicSwapper`, so that a request in flight cannot restore a session deleted by a logout; without either, the
+store checks and then writes, which leaves a short window. Implemented by the in-memory backend and by `*redis.Client`
 (Redis `SET ... XX`).
 
 ### `AtomicSwapper` interface
