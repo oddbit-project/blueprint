@@ -609,6 +609,7 @@ func (c *Client) PutIfNotExists(ctx context.Context, key string, value []byte) (
 
 // CompareAndSwap atomically updates a key's value only if it currently matches the expected old value.
 // Returns true if the swap was successful, false if the current value didn't match the expected value.
+// With encryption enabled, it reads and decrypts the current value first, and returns an error if that fails.
 func (c *Client) CompareAndSwap(ctx context.Context, key string, oldValue, newValue []byte) (bool, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -620,13 +621,8 @@ func (c *Client) CompareAndSwap(ctx context.Context, key string, oldValue, newVa
 		defer cancel()
 	}
 
-	oldValue, err := c.PrepareKeyValue(key, oldValue)
-	if err != nil {
-		return false, err
-	}
-	newValue, err = c.PrepareKeyValue(key, newValue)
-	if err != nil {
-		return false, err
+	if c.crypto != nil {
+		return c.compareAndSwapEncrypted(ctx, key, oldValue, newValue)
 	}
 
 	resp, err := c.client.Txn(ctx).
@@ -639,6 +635,44 @@ func (c *Client) CompareAndSwap(ctx context.Context, key string, oldValue, newVa
 	}
 
 	return resp.Succeeded, nil
+}
+
+// compareAndSwapEncrypted compares the decrypted value, as encrypting oldValue again gives a different result, and uses
+// the revision of the key to detect changes made since it was read
+func (c *Client) compareAndSwapEncrypted(ctx context.Context, key string, oldValue, newValue []byte) (bool, error) {
+	newValue, err := c.PrepareKeyValue(key, newValue)
+	if err != nil {
+		return false, err
+	}
+
+	for {
+		current, err := c.client.Get(ctx, key)
+		if err != nil {
+			return false, err
+		}
+		if len(current.Kvs) == 0 {
+			return false, nil
+		}
+		value, err := c.DecodeKeyValue(key, current.Kvs[0].Value)
+		if err != nil {
+			return false, err
+		}
+		if !bytes.Equal(value, oldValue) {
+			return false, nil
+		}
+
+		resp, err := c.client.Txn(ctx).
+			If(clientv3.Compare(clientv3.ModRevision(key), "=", current.Kvs[0].ModRevision)).
+			Then(clientv3.OpPut(key, string(newValue))).
+			Commit()
+		if err != nil {
+			return false, err
+		}
+		if resp.Succeeded {
+			return true, nil
+		}
+		// changed since it was read, possibly to the same value: compare again
+	}
 }
 
 // GetRange retrieves all key-value pairs within a specified key range.

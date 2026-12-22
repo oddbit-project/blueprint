@@ -119,8 +119,7 @@ client, err := config.NewClient()
 ```
 
 The exceptions are `Transaction`, `Watch` and `GetClient`, which give access to the raw etcd data: encrypt values with
-`PrepareKeyValue` and decrypt them with `DecodeKeyValue` yourself, with the full key name. Keys are never encrypted. `CompareAndSwap` does not work with
-encryption ([#168](https://github.com/oddbit-project/blueprint/issues/168)).
+`PrepareKeyValue` and decrypt them with `DecodeKeyValue` yourself, with the full key name. Keys are never encrypted.
 
 An encrypted value is bound to its key: it does not decrypt under another one. Values written by releases before v0.14.0
 are not bound, but can still be read. Write them again with the current release, then set `RequireKeyBinding` to reject
