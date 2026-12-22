@@ -28,7 +28,7 @@ func main() {
 	config.Hosts = []string{"localhost:9000"}
 	config.Database = "default"
 	config.Username = "default"
-	config.Password = "nphwvvfn" // Uses DefaultCredentialConfig
+	config.Password = "password" // Uses DefaultCredentialConfig
 
 	// Connect to ClickHouse
 	client, err := clickhouse.NewClient(config)
