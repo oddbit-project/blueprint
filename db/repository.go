@@ -321,7 +321,11 @@ func (r *repository) CountWhere(fieldValues map[string]any) (int64, error) {
 
 // Grid creates a new Grid object for the record, and caches the field spec for more efficient usage
 func (r *repository) Grid(record any) (*Grid, error) {
-	return NewGrid(r.tableName, record)
+	grid, err := NewGrid(r.tableName, record)
+	if err != nil {
+		return nil, err
+	}
+	return grid.WithDialect(r.dialect), nil
 }
 
 // QueryGrid creates a new Grid object and performs a query using GridQuery

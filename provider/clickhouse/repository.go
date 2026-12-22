@@ -49,7 +49,7 @@ func NewRepository(ctx context.Context, conn clickhouse.Conn, tableName string) 
 		ctx:        ctx,
 		tableName:  tableName,
 		mapper:     &structMap{},
-		dialect:    goqu.Dialect("clickhouse"),
+		dialect:    goqu.Dialect(dialectName),
 		sqlDialect: qb.DefaultSqlDialect(),
 	}
 }
@@ -111,7 +111,7 @@ func (r *repository) FetchOne(qry *goqu.SelectDataset, target any) error {
 		return ErrInvalidParameters
 	}
 	qry.Limit(1)
-	sqlQry, args, err := qry.ToSQL()
+	sqlQry, args, err := qry.WithDialect(dialectName).ToSQL()
 	if err != nil {
 		return err
 	}
@@ -127,7 +127,7 @@ func (r *repository) Fetch(qry *goqu.SelectDataset, target any) error {
 	if target == nil || qry == nil {
 		return ErrInvalidParameters
 	}
-	sqlQry, args, err := qry.ToSQL()
+	sqlQry, args, err := qry.WithDialect(dialectName).ToSQL()
 	if err != nil {
 		return err
 	}
@@ -185,7 +185,7 @@ func (r *repository) Exec(qry *goqu.SelectDataset) error {
 	if qry == nil {
 		return ErrInvalidParameters
 	}
-	sqlQry, args, err := qry.ToSQL()
+	sqlQry, args, err := qry.WithDialect(dialectName).ToSQL()
 	if err != nil {
 		return err
 	}
@@ -243,7 +243,7 @@ func (r *repository) Delete(qry *goqu.DeleteDataset) error {
 	if qry == nil {
 		return ErrInvalidParameters
 	}
-	sqlQry, args, err := qry.ToSQL()
+	sqlQry, args, err := qry.WithDialect(dialectName).ToSQL()
 	if err != nil {
 		return err
 	}
@@ -399,7 +399,11 @@ func (r *repository) InsertReturning(record any, returnFields []string, target .
 
 // Grid creates a new Grid object for the record, and caches the field spec for more efficient usage
 func (r *repository) Grid(record any) (*db.Grid, error) {
-	return db.NewGrid(r.tableName, record)
+	grid, err := db.NewGrid(r.tableName, record)
+	if err != nil {
+		return nil, err
+	}
+	return grid.WithDialect(r.dialect), nil
 }
 
 // QueryGrid creates a new Grid object and performs a query using GridQuery
