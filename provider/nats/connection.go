@@ -4,6 +4,8 @@
 package nats
 
 import (
+	"errors"
+	"net/url"
 	"strings"
 	"time"
 
@@ -44,6 +46,16 @@ func serverURLs(url string) []string {
 		}
 	}
 	return result
+}
+
+// redactURL removes the user information from every entry of a server list, for logging. It also covers entries
+// without a scheme and passwords that contain a comma, at the cost of dropping servers from the result
+func redactURL(url string) string {
+	parts := strings.Split(url, "://")
+	for i, part := range parts {
+		parts[i] = part[strings.LastIndex(part, "@")+1:]
+	}
+	return strings.Join(parts, "://")
 }
 
 // connect opens a NATS connection using the shared parameters. It transparently
@@ -119,6 +131,11 @@ func connect(p connectParams) (*nats.Conn, error) {
 
 	conn, err := opts.Connect()
 	if err != nil {
+		// a URL parse error quotes the URL, or parts of it, credentials included
+		var urlErr *url.Error
+		if errors.As(err, &urlErr) {
+			return nil, ErrInvalidServerURL
+		}
 		return nil, err
 	}
 	return conn, nil

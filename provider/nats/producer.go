@@ -113,7 +113,7 @@ func NewProducer(cfg *ProducerConfig, logger *log.Logger) (*Producer, error) {
 	})
 	if err != nil {
 		logger.Error(err, "Failed to connect to NATS", log.KV{
-			"url":     cfg.URL,
+			"url":     redactURL(cfg.URL),
 			"subject": cfg.Subject,
 		})
 		return nil, err
