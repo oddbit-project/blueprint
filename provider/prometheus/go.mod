@@ -4,8 +4,8 @@ go 1.27.5
 
 require (
 	github.com/gin-gonic/gin v1.11.0
-	github.com/oddbit-project/blueprint v0.15.0
-	github.com/oddbit-project/blueprint/provider/httpserver v0.11.0
+	github.com/oddbit-project/blueprint v0.19.0
+	github.com/oddbit-project/blueprint/provider/httpserver v0.13.0
 	github.com/prometheus/client_golang v1.23.2
 	github.com/stretchr/testify v1.12.1
 )
@@ -42,10 +42,10 @@ require (
 	github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd // indirect
 	github.com/modern-go/reflect2 v1.0.2 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
-	github.com/oddbit-project/blueprint/provider/hmacprovider v0.9.0 // indirect
-	github.com/oddbit-project/blueprint/provider/htpasswd v0.9.0 // indirect
-	github.com/oddbit-project/blueprint/provider/jwtprovider v0.9.0 // indirect
-	github.com/oddbit-project/blueprint/provider/redis v0.9.0 // indirect
+	github.com/oddbit-project/blueprint/provider/hmacprovider v0.12.0 // indirect
+	github.com/oddbit-project/blueprint/provider/htpasswd v0.11.0 // indirect
+	github.com/oddbit-project/blueprint/provider/jwtprovider v0.12.0 // indirect
+	github.com/oddbit-project/blueprint/provider/redis v0.13.0 // indirect
 	github.com/pelletier/go-toml/v2 v2.3.1 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/prometheus/client_model v0.6.2 // indirect
