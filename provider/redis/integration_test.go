@@ -165,6 +165,34 @@ func (s *RedisIntegrationTestSuite) TestSetXX() {
 	s.Greater(ttl, time.Minute, "SetXX must apply the ttl and the key prefix")
 }
 
+func (s *RedisIntegrationTestSuite) TestCompareAndSwap() {
+	swapped, err := s.client.CompareAndSwap("session", []byte("1"), []byte("2"), time.Hour)
+	s.Require().NoError(err)
+	s.False(swapped, "missing key")
+
+	s.Require().NoError(s.client.SetTTL("session", []byte("1\x00\xff"), time.Minute))
+	swapped, err = s.client.CompareAndSwap("session", []byte("other"), []byte("2"), time.Hour)
+	s.Require().NoError(err)
+	s.False(swapped, "different value")
+
+	swapped, err = s.client.CompareAndSwap("session", []byte("1\x00\xff"), []byte("2"), time.Hour)
+	s.Require().NoError(err)
+	s.True(swapped, "same value")
+	v, err := s.client.Get("session")
+	s.Require().NoError(err)
+	s.Equal([]byte("2"), v)
+	ttl, err := s.client.Redis.TTL(s.ctx, "test:session").Result()
+	s.Require().NoError(err)
+	s.Greater(ttl, time.Minute, "CompareAndSwap must apply the ttl and the key prefix")
+
+	swapped, err = s.client.CompareAndSwap("session", []byte("2"), []byte("3"), 0)
+	s.Require().NoError(err)
+	s.True(swapped)
+	ttl, err = s.client.Redis.TTL(s.ctx, "test:session").Result()
+	s.Require().NoError(err)
+	s.Less(ttl, time.Duration(0), "no expiry")
+}
+
 func TestRedisIntegrationSuite(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test in short mode")

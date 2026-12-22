@@ -178,6 +178,31 @@ func (c *Client) SetXX(key string, value []byte, ttl time.Duration) (bool, error
 	return c.Redis.SetXX(ctx, c.Key(key), value, ttl).Result()
 }
 
+// compareAndSwap sets KEYS[1] to ARGV[2] with a ttl of ARGV[3] milliseconds (0 for none), if its value is ARGV[1]
+var compareAndSwap = redis.NewScript(`
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then
+	return 0
+end
+if tonumber(ARGV[3]) > 0 then
+	redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3])
+else
+	redis.call('SET', KEYS[1], ARGV[2])
+end
+return 1
+`)
+
+// CompareAndSwap sets a value with custom TTL only if the key exists and its value equals old; returns true if
+// the key was set
+func (c *Client) CompareAndSwap(key string, old, value []byte, ttl time.Duration) (bool, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
+	defer cancel()
+	ms := ttl.Milliseconds()
+	if ttl > 0 && ms == 0 {
+		ms = 1 // 0 means no expiry
+	}
+	return compareAndSwap.Run(ctx, c.Redis, []string{c.Key(key)}, old, value, ms).Bool()
+}
+
 // Delete removes a key
 func (c *Client) Delete(key string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), c.timeout)
