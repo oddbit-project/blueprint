@@ -17,6 +17,11 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+### Added
+
+- **kv**: optional `kv.AtomicUpdater` interface (`SetXX`, set only if the key exists), implemented by the
+  in-memory backend.
+
 ### Security
 
 - **github.com/klauspost/compress**: upgraded from v1.18.7 to v1.20.2, fixing CVE-2026-116591 (panic on

@@ -157,6 +157,29 @@ func TestMemoryKVSetNX(t *testing.T) {
 	}
 }
 
+func TestMemoryKVSetXX(t *testing.T) {
+	store := NewMemoryKV()
+	updater, ok := store.(AtomicUpdater)
+	require.True(t, ok, "memory KV must implement AtomicUpdater")
+
+	require.NoError(t, store.Set("a", []byte("old")))
+	require.NoError(t, store.SetTTL("expired", []byte("old"), time.Nanosecond))
+	time.Sleep(time.Millisecond)
+
+	for key, want := range map[string]bool{"a": true, "missing": false, "expired": false} {
+		updated, err := updater.SetXX(key, []byte("new"), time.Hour)
+		require.NoError(t, err)
+		assert.Equal(t, want, updated, key)
+		v, err := store.Get(key)
+		require.NoError(t, err)
+		if want {
+			assert.Equal(t, []byte("new"), v, key)
+		} else {
+			assert.Nil(t, v, key)
+		}
+	}
+}
+
 func TestMemoryKVSetNXConcurrent(t *testing.T) {
 	setter := NewMemoryKV().(AtomicSetter)
 	var wg sync.WaitGroup

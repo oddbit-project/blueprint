@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+
+- A request still running when its session was deleted no longer restores the session. The middleware and
+  `Store.Get` wrote the session back unconditionally, so an old cookie could work again after `Clear` or
+  `Regenerate`. They now use the new `Store.Update`, which saves only a session that still exists. The check
+  is atomic with the in-memory store and with a `provider/redis` client that has `SetXX`; with other KV
+  backends, implement `kv.AtomicUpdater` to close the remaining short window. A custom `SessionStore` is
+  protected only if it implements the new optional `SessionUpdater` interface.
+
 ### Fixed
 
 - The `Server.Start` doc comment's example passed the application context to `Shutdown` in a destructor.

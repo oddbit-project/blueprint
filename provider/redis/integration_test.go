@@ -144,6 +144,27 @@ func (s *RedisIntegrationTestSuite) TestSetNX() {
 	s.Greater(ttl, time.Duration(0), "SetNX must apply the ttl and the key prefix")
 }
 
+func (s *RedisIntegrationTestSuite) TestSetXX() {
+	updated, err := s.client.SetXX("session", []byte("1"), time.Hour)
+	s.Require().NoError(err)
+	s.False(updated, "missing key")
+	v, err := s.client.Get("session")
+	s.Require().NoError(err)
+	s.Nil(v)
+
+	s.Require().NoError(s.client.SetTTL("session", []byte("1"), time.Minute))
+	updated, err = s.client.SetXX("session", []byte("2"), time.Hour)
+	s.Require().NoError(err)
+	s.True(updated, "existing key")
+	v, err = s.client.Get("session")
+	s.Require().NoError(err)
+	s.Equal([]byte("2"), v)
+
+	ttl, err := s.client.Redis.TTL(s.ctx, "test:session").Result()
+	s.Require().NoError(err)
+	s.Greater(ttl, time.Minute, "SetXX must apply the ttl and the key prefix")
+}
+
 func TestRedisIntegrationSuite(t *testing.T) {
 	if testing.Short() {
 		t.Skip("Skipping integration test in short mode")

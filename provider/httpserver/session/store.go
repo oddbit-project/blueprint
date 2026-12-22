@@ -4,6 +4,7 @@
 package session
 
 import (
+	"errors"
 	"github.com/oddbit-project/blueprint/crypt/secure"
 	"github.com/oddbit-project/blueprint/log"
 	"github.com/oddbit-project/blueprint/provider/kv"
@@ -20,6 +21,13 @@ type SessionStore interface {
 	Generate() (*SessionData, string)
 	StartCleanup()
 	Close()
+}
+
+// SessionUpdater is implemented by session stores that can save a session only if it still exists.
+// With a store that does not implement it, a request in flight can restore a session deleted by a logout.
+type SessionUpdater interface {
+	// Update saves an existing session; returns ErrSessionNotFound if it does not exist
+	Update(id string, session *SessionData) error
 }
 
 type Store struct {
@@ -122,7 +130,11 @@ func (s *Store) Get(id string) (*SessionData, error) {
 	}
 
 	// Update last accessed time
-	err = s.Set(id, session)
+	err = s.Update(id, session)
+	if errors.Is(err, ErrSessionNotFound) {
+		// deleted since it was read, e.g. by a concurrent logout
+		return nil, err
+	}
 	if err != nil {
 		// Log the error but return the session anyway
 		if s.logger != nil {
@@ -133,15 +145,58 @@ func (s *Store) Get(id string) (*SessionData, error) {
 	return session, nil
 }
 
-// Set saves a session
+// Set saves a session, creating it if it does not exist
+// To save a session that was loaded before, use Update
 func (s *Store) Set(id string, session *SessionData) error {
+	data, expiration, err := s.encode(session)
+	if err != nil {
+		return err
+	}
+
+	// Save with expiration
+	return s.backend.SetTTL(id, data, expiration)
+}
+
+// Update saves a session only if it still exists, and returns ErrSessionNotFound otherwise, so a request
+// that is still running cannot restore a session deleted by a logout
+// The check is atomic if the backend implements kv.AtomicUpdater; with other backends, a session deleted
+// between the check and the write is restored
+func (s *Store) Update(id string, session *SessionData) error {
+	data, expiration, err := s.encode(session)
+	if err != nil {
+		return err
+	}
+
+	if updater, ok := s.backend.(kv.AtomicUpdater); ok {
+		updated, err := updater.SetXX(id, data, expiration)
+		if err != nil {
+			return err
+		}
+		if !updated {
+			return ErrSessionNotFound
+		}
+		return nil
+	}
+
+	existing, err := s.backend.Get(id)
+	if err != nil {
+		return err
+	}
+	if existing == nil {
+		return ErrSessionNotFound
+	}
+	return s.backend.SetTTL(id, data, expiration)
+}
+
+// encode updates the last accessed time and returns the serialized session and its ttl
+func (s *Store) encode(session *SessionData) ([]byte, time.Duration, error) {
 	// Update last accessed time
 	session.LastAccessed = time.Now()
 
 	// Serialize the session
 	data, err := s.marshaller.MarshalSession(session)
 	if err != nil {
-		return err
+		return nil, 0, err
 	}
 
 	// Calculate expiration time (use the smaller of expiration and IdleTimeout)
@@ -154,12 +209,11 @@ func (s *Store) Set(id string, session *SessionData) error {
 	if s.crypt != nil {
 		data, err = s.crypt.Encrypt(data)
 		if err != nil {
-			return err
+			return nil, 0, err
 		}
 	}
 
-	// Save with expiration
-	return s.backend.SetTTL(id, data, expiration)
+	return data, expiration, nil
 }
 
 // Delete removes a session from Client
