@@ -247,6 +247,26 @@ Verifies a secure HMAC-SHA256 signature with replay protection.
 - `valid`: True if signature is valid and not replayed
 - `error`: Any error that occurred
 
+#### `SignRequest256(keyId, method, requestURI string, body io.Reader) (hash, timestamp, nonce string, err error)`
+
+Like `Sign256`, for an HTTP request: the signature also covers the method and the request URI (escaped path and
+query, `req.URL.RequestURI()`). `Sign256` covers neither, so one of its signatures is valid for any route. The signed
+message is these lines, joined with `\n`, followed by the body:
+
+```
+HMAC-SHA256-REQUEST-V2
+<timestamp>
+<nonce>
+<method>
+<request URI>
+<body>
+```
+
+#### `VerifyRequest256(method, requestURI string, body io.Reader, hash, timestamp, nonce string) (keyId string, valid bool, error)`
+
+Verifies a signature created with `SignRequest256`. The request URI must be the one the client signed, so a proxy in
+front of the server must not rewrite the path or query.
+
 ## Key Providers
 
 The HMAC system supports multiple key management strategies through the `HMACKeyProvider` interface:
@@ -449,20 +469,29 @@ When using HMAC authentication with HTTP, the following headers are required:
 - `X-HMAC-Hash`: The HMAC-SHA256 signature
 - `X-HMAC-Timestamp`: RFC3339 formatted timestamp
 - `X-HMAC-Nonce`: UUID v4 nonce
+- `X-HMAC-Version`: `2` for a signature created with `SignRequest256`; absent for `Sign256`
+
+By default the server accepts both. A signature without a version does not cover the method, path or query, so whoever
+captures it before it is used can send it to another route. To move to version 2, upgrade the server, then the
+clients, then reject the old scheme:
+
+```go
+hmacAuth := auth.NewHMACAuthProvider(provider, auth.WithRequireSignedRequest())
+```
 
 ### Client Implementation
 
 ```go
 func makeAuthenticatedRequest(provider *hmacprovider.HMACProvider, url string, body []byte) error {
-    // Generate signature
-	bodyReader := bytes.NewReader(body)
-	hash, timestamp, nonce, err := provider.Sign256("client-key", bodyReader)
+    // Create request
+	req, err := http.NewRequest("POST", url, bytes.NewReader(body))
 	if err != nil {
         return err
     }
     
-    // Create request
-	req, err := http.NewRequest("POST", url, bytes.NewReader(body))
+    // Generate signature
+	bodyReader := bytes.NewReader(body)
+	hash, timestamp, nonce, err := provider.SignRequest256("client-key", req.Method, req.URL.RequestURI(), bodyReader)
 	if err != nil {
         return err
     }
@@ -471,6 +500,7 @@ func makeAuthenticatedRequest(provider *hmacprovider.HMACProvider, url string, b
 	req.Header.Set("X-HMAC-Hash", hash)
 	req.Header.Set("X-HMAC-Timestamp", timestamp)
 	req.Header.Set("X-HMAC-Nonce", nonce)
+	req.Header.Set("X-HMAC-Version", "2")
 	req.Header.Set("Content-Type", "application/json")
     
     // Send request
@@ -563,7 +593,8 @@ func handleData(c *gin.Context) {
 
 ### Security Recommendations
 
-1. **Always Use Secure Mode**: Use `Sign256`/`Verify256` for replay protection
+1. **Always Use Secure Mode**: Use `SignRequest256` for HTTP requests and `Sign256`/`Verify256` for other
+   data; both have replay protection
 2. **Strong Secrets**: Generate cryptographically secure secrets (32+ bytes)
 3. **Key Rotation**: Implement regular key rotation policies
 4. **Secure Storage**: Use encrypted credential storage

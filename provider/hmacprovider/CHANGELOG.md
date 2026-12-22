@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `SignRequest256` and `VerifyRequest256` sign and verify an HTTP request including its method, path and query, which
+  `Sign256` does not cover.
+
 ## [v0.11.0] - 2026-12-22
 
 Requires Blueprint core v0.18.0 and `provider/redis` v0.12.0.
