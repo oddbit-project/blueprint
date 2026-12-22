@@ -188,6 +188,9 @@ func (m *Manager) Regenerate(c *gin.Context) {
 		oldSession.Values = make(map[string]any)
 		if !errors.Is(err, ErrSessionNotFound) {
 			m.logger.Error(err, "Failed to read session to regenerate, starting an empty one")
+			if err = m.store.Delete(oldID); err != nil {
+				m.logger.Error(err, "Failed to delete the old session")
+			}
 		}
 	}
 
@@ -213,8 +216,10 @@ func (m *Manager) consume(id string, session *SessionData) error {
 	if store, ok := m.store.(*Store); ok {
 		return store.consume(id, session)
 	}
-	if err := m.saveExisting(id, session); err != nil {
-		return err
+	if updater, ok := m.store.(SessionUpdater); ok {
+		if err := updater.Update(id, session); err != nil {
+			return err
+		}
 	}
 	return m.store.Delete(id)
 }

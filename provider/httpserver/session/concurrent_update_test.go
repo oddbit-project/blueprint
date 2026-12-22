@@ -315,27 +315,75 @@ func TestRegenerateDoesNotKeepStaleIdentity(t *testing.T) {
 		_, err := store.Get(id)
 		assert.ErrorIs(t, err, ErrSessionNotFound, "the old session is deleted")
 	})
-	for _, step := range []int{1, 2} {
-		t.Run(fmt.Sprintf("logout before swap %d", step), func(t *testing.T) {
-			result, _, _ := regenerate(t, func(store *Store, id string) func() error {
-				calls := 0
-				return func() error {
-					if calls++; calls == step {
-						s, err := store.Get(id)
-						require.NoError(t, err)
-						s.DeleteIdentity()
-						require.NoError(t, store.Update(id, s))
-					}
-					return nil
+	t.Run("logout before swap", func(t *testing.T) {
+		result, _, _ := regenerate(t, func(store *Store, id string) func() error {
+			done := false
+			return func() error {
+				if !done {
+					done = true
+					s, err := store.Get(id)
+					require.NoError(t, err)
+					s.DeleteIdentity()
+					require.NoError(t, store.Update(id, s))
 				}
-			})
-			assert.False(t, result.HasIdentity())
-		})
-	}
-	t.Run("backend failure", func(t *testing.T) {
-		result, _, _ := regenerate(t, func(*Store, string) func() error {
-			return func() error { return errors.New("backend unavailable") }
+				return nil
+			}
 		})
 		assert.False(t, result.HasIdentity())
 	})
+	t.Run("backend failure", func(t *testing.T) {
+		result, store, id := regenerate(t, func(*Store, string) func() error {
+			return func() error { return errors.New("backend unavailable") }
+		})
+		assert.False(t, result.HasIdentity())
+		_, err := store.Get(id)
+		assert.ErrorIs(t, err, ErrSessionNotFound, "the old session is deleted")
+	})
+}
+
+// writeRecorderKV records every value written
+type writeRecorderKV struct {
+	kv.KV
+	written map[string][]string
+}
+
+func (w *writeRecorderKV) SetTTL(k string, v []byte, ttl time.Duration) error {
+	w.written[k] = append(w.written[k], string(v))
+	return w.KV.SetTTL(k, v, ttl)
+}
+
+func (w *writeRecorderKV) CompareAndSwap(k string, old, v []byte, ttl time.Duration) (bool, error) {
+	w.written[k] = append(w.written[k], string(v))
+	return w.KV.(kv.AtomicSwapper).CompareAndSwap(k, old, v, ttl)
+}
+
+// A login that sets the identity before Regenerate must not store it under the old, possibly fixated, ID
+func TestRegenerateDoesNotSaveIdentityUnderOldID(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	backend := &writeRecorderKV{KV: kv.NewMemoryKV(), written: map[string][]string{}}
+	store, err := NewStore(NewConfig(), backend, nil)
+	require.NoError(t, err)
+	manager, err := NewManager(NewConfig(), ManagerWithStore(store))
+	require.NoError(t, err)
+	t.Cleanup(manager.Shutdown)
+
+	var oldID, newID string
+	router := gin.New()
+	router.Use(manager.Middleware())
+	router.GET("/", func(c *gin.Context) {
+		oldID = c.GetString(ContextSessionIDKey)
+		Get(c).SetIdentity("bob")
+		manager.Regenerate(c)
+		newID = c.GetString(ContextSessionIDKey)
+	})
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+
+	for _, data := range backend.written[oldID] {
+		assert.NotContains(t, data, "bob")
+	}
+	session, err := store.Get(newID)
+	require.NoError(t, err)
+	assert.True(t, session.HasIdentity())
+	_, err = store.Get(oldID)
+	assert.ErrorIs(t, err, ErrSessionNotFound)
 }

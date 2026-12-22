@@ -174,13 +174,10 @@ func (s *Store) Update(id string, session *SessionData) error {
 		return s.replace(id, session)
 	}
 
-	base, err := s.decode(session.raw)
+	merge, changed, err := s.merger(session)
 	if err != nil {
 		return err
 	}
-	changed, removed := diffValues(base.Values, session.Values)
-	_, hadIdentity := base.Values[SessionIdentityKey]
-	createdChanged := !session.Created.Equal(base.Created)
 	swapper, atomic := s.backend.(kv.AtomicSwapper)
 
 	// the first attempt expects the session to be as it was loaded, and needs no read
@@ -194,31 +191,16 @@ func (s *Store) Update(id string, session *SessionData) error {
 				return ErrSessionNotFound
 			}
 		}
-		merged, err := s.decode(current)
+		merged, err := merge(current)
 		if err != nil {
 			return err
-		}
-		if merged.Values == nil {
-			merged.Values = make(map[string]any)
-		}
-		_, hasIdentity := merged.Values[SessionIdentityKey]
-		maps.Copy(merged.Values, changed)
-		for _, key := range removed {
-			delete(merged.Values, key)
-		}
-		if hadIdentity && !hasIdentity {
-			// logged out meanwhile; a changed identity must not log the user in again
-			delete(merged.Values, SessionIdentityKey)
-		}
-		if createdChanged {
-			merged.Created = session.Created
 		}
 
 		if !atomic {
 			if err = s.replace(id, merged); err != nil {
 				return err
 			}
-		} else if attempt == 0 || len(changed)+len(removed) > 0 || createdChanged {
+		} else if attempt == 0 || changed {
 			data, expiration, err := s.encode(merged)
 			if err != nil {
 				return err
@@ -241,29 +223,88 @@ func (s *Store) Update(id string, session *SessionData) error {
 	return ErrSessionConflict
 }
 
-// consume updates session like Update, and deletes it from the backend. If the backend implements kv.AtomicSwapper,
-// no change made by another request is lost in between
+// merger returns a function that decodes a stored session and applies to it the changes made to session since it
+// was loaded, and whether there are any
+func (s *Store) merger(session *SessionData) (func(stored []byte) (*SessionData, error), bool, error) {
+	base, err := s.decode(session.raw)
+	if err != nil {
+		return nil, false, err
+	}
+	changed, removed := diffValues(base.Values, session.Values)
+	_, hadIdentity := base.Values[SessionIdentityKey]
+	createdChanged := !session.Created.Equal(base.Created)
+
+	merge := func(stored []byte) (*SessionData, error) {
+		merged, err := s.decode(stored)
+		if err != nil {
+			return nil, err
+		}
+		if merged.Values == nil {
+			merged.Values = make(map[string]any)
+		}
+		_, hasIdentity := merged.Values[SessionIdentityKey]
+		maps.Copy(merged.Values, changed)
+		for _, key := range removed {
+			delete(merged.Values, key)
+		}
+		if hadIdentity && !hasIdentity {
+			// logged out meanwhile; a changed identity must not log the user in again
+			delete(merged.Values, SessionIdentityKey)
+		}
+		if createdChanged {
+			merged.Created = session.Created
+		}
+		return merged, nil
+	}
+	return merge, len(changed)+len(removed) > 0 || createdChanged, nil
+}
+
+// consume deletes a session from the backend, and updates session with the changes made by other requests. The
+// changes made to session are not saved: its values, such as a new identity, must not be stored under this ID.
+// If the backend implements kv.AtomicSwapper, no change made by another request is lost in between
 func (s *Store) consume(id string, session *SessionData) error {
+	if session.raw == nil {
+		return s.Delete(id)
+	}
+	merge, _, err := s.merger(session)
+	if err != nil {
+		return err
+	}
+	swapper, atomic := s.backend.(kv.AtomicSwapper)
+	// there is no compare-and-delete: empty the session if it is unchanged, then delete it
+	empty, expiration, err := s.encode(&SessionData{ID: session.ID, Created: session.Created})
+	if err != nil {
+		return err
+	}
+
+	current := session.raw
 	for attempt := 0; attempt < maxUpdateAttempts; attempt++ {
-		if err := s.Update(id, session); err != nil {
-			return err
+		if attempt > 0 || !atomic {
+			if current, err = s.backend.Get(id); err != nil {
+				return err
+			}
+			if current == nil {
+				return ErrSessionNotFound
+			}
 		}
-		swapper, ok := s.backend.(kv.AtomicSwapper)
-		if !ok {
-			return s.Delete(id)
-		}
-		// there is no compare-and-delete: empty the session if it is unchanged, then delete it
-		data, expiration, err := s.encode(&SessionData{ID: session.ID, Created: session.Created})
+		merged, err := merge(current)
 		if err != nil {
 			return err
 		}
-		swapped, err := swapper.CompareAndSwap(id, session.raw, data, expiration)
-		if err != nil {
+		if atomic {
+			swapped, err := swapper.CompareAndSwap(id, current, empty, expiration)
+			if err != nil {
+				return err
+			}
+			if !swapped {
+				continue
+			}
+		}
+		if err = s.Delete(id); err != nil {
 			return err
 		}
-		if swapped {
-			return s.Delete(id)
-		}
+		*session = *merged
+		return nil
 	}
 	return ErrSessionConflict
 }
