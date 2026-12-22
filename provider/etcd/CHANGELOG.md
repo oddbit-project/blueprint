@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.14.1] - 2026-12-22
+
+Requires Blueprint core v0.20.0.
+
 ### Fixed
 
 - `CompareAndSwap` works with encryption enabled. Before, it always returned `false` without an error (#168).
