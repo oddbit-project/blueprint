@@ -16,6 +16,12 @@ const (
 	HeaderHMACHash      = "X-HMAC-Hash"
 	HeaderHMACTimestamp = "X-HMAC-Timestamp"
 	HeaderHMACNonce     = "X-HMAC-Nonce"
+	// HeaderHMACVersion selects the signature scheme: HMACVersionRequest, or empty for a signature that covers
+	// only the timestamp, nonce and body
+	HeaderHMACVersion = "X-HMAC-Version"
+
+	// HMACVersionRequest is the scheme of HMACProvider.SignRequest256, which also covers the method, path and query
+	HMACVersionRequest = "2"
 
 	HMACKeyId     = "HMACKeyId"
 	HMACTimestamp = "HMACTimestamp"
@@ -24,13 +30,30 @@ const (
 )
 
 type hmacAuthProvider struct {
-	provider *hmacprovider.HMACProvider
+	provider             *hmacprovider.HMACProvider
+	requireSignedRequest bool
 }
 
-func NewHMACAuthProvider(provider *hmacprovider.HMACProvider) Provider {
-	return &hmacAuthProvider{
+// HMACAuthOption configures the provider returned by NewHMACAuthProvider
+type HMACAuthOption func(*hmacAuthProvider)
+
+// WithRequireSignedRequest rejects signatures that do not cover the method, path and query. Without it they are
+// still accepted, and one captured in transit is valid for any route; use it once every client signs with
+// HMACProvider.SignRequest256 and sends HeaderHMACVersion
+func WithRequireSignedRequest() HMACAuthOption {
+	return func(h *hmacAuthProvider) {
+		h.requireSignedRequest = true
+	}
+}
+
+func NewHMACAuthProvider(provider *hmacprovider.HMACProvider, opts ...HMACAuthOption) Provider {
+	h := &hmacAuthProvider{
 		provider: provider,
 	}
+	for _, opt := range opts {
+		opt(h)
+	}
+	return h
 }
 
 func (h *hmacAuthProvider) CanAccess(c *gin.Context) bool {
@@ -53,21 +76,37 @@ func (h *hmacAuthProvider) CanAccess(c *gin.Context) bool {
 		return false
 	}
 
-	// Read request body for verification
-	body, err := io.ReadAll(c.Request.Body)
-	if err != nil {
-		logger.Error(err, "Failed to read request body", log.KV{
+	version := c.GetHeader(HeaderHMACVersion)
+	if (version != "" && version != HMACVersionRequest) || (version == "" && h.requireSignedRequest) {
+		logger.Warn("HMAC authentication failed: signature version not accepted", log.KV{
 			"clientIp": c.ClientIP(),
+			"path":     c.Request.URL.Path,
+			"method":   c.Request.Method,
 		})
 		return false
 	}
 
-	// Restore body for downstream handlers
-	c.Request.Body = io.NopCloser(bytes.NewReader(body))
+	// Keep what is read for downstream handlers. The provider reads the body only after checking the key,
+	// timestamp and hash format, and limits its size
+	var buf bytes.Buffer
+	body := c.Request.Body
+	bodyReader := io.TeeReader(body, &buf)
 
 	// Verify HMAC signature
-	bodyReader := bytes.NewReader(body)
-	keyId, valid, err := h.provider.Verify256(bodyReader, hash, timestamp, nonce)
+	var keyId string
+	var valid bool
+	var err error
+	if version == HMACVersionRequest {
+		keyId, valid, err = h.provider.VerifyRequest256(c.Request.Method, c.Request.URL.RequestURI(), bodyReader, hash, timestamp, nonce)
+	} else {
+		keyId, valid, err = h.provider.Verify256(bodyReader, hash, timestamp, nonce)
+	}
+
+	// Restore body for downstream handlers
+	c.Request.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(&buf, body), body}
 
 	if err != nil {
 

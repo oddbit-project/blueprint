@@ -98,45 +98,56 @@ func NewFieldError(field string, message string) error {
 
 // validateNested recursively validates structs that implement Validator interface
 func validateNested(obj interface{}, path string) error {
-	val := reflect.ValueOf(obj)
-
-	// Skip nil pointers entirely
-	if val.Kind() == reflect.Pointer && val.IsNil() {
-		return nil
-	}
-
-	// Check if object itself implements Validator (but not if it's a nil pointer)
-	if v, ok := obj.(Validator); ok {
-		if err := v.Validate(); err != nil {
-			return &FieldError{Field: path, Err: err}
-		}
-	}
-
-	return validateNestedFields(obj, path)
+	return validateValue(reflect.ValueOf(obj), path, true)
 }
 
-// validateNestedFields recurses into struct fields, slices, arrays, and maps
-// without calling the top-level Validator check on obj itself.
-// This is used when the caller has already invoked Validate() on the object
-// (e.g. via a pointer receiver) to avoid double-validation.
-func validateNestedFields(obj interface{}, path string) error {
-	val := reflect.ValueOf(obj)
-
-	// Skip nil pointers entirely
-	if val.Kind() == reflect.Pointer && val.IsNil() {
-		return nil
-	}
-
-	// Dereference pointer for struct field iteration
-	if val.Kind() == reflect.Pointer {
+// validateValue calls Validate() on val, if self is true and val or a pointer to it implements Validator, and
+// recurses into struct fields, slices, arrays, and maps
+func validateValue(val reflect.Value, path string, self bool) error {
+	if val.Kind() == reflect.Interface {
 		val = val.Elem()
 	}
 
-	// Recursively validate struct fields
-	if val.Kind() == reflect.Struct {
+	// Skip nil pointers and nil interfaces entirely
+	if !val.IsValid() || (val.Kind() == reflect.Pointer && val.IsNil()) {
+		return nil
+	}
+
+	// Work on an addressable value, so that pointer receiver methods are found; map values and the contents of
+	// interfaces are not addressable, and are copied
+	if val.Kind() != reflect.Pointer {
+		if !val.CanAddr() {
+			addressable := reflect.New(val.Type()).Elem()
+			addressable.Set(val)
+			val = addressable
+		}
+		val = val.Addr()
+	}
+
+	if self {
+		if v, ok := val.Interface().(Validator); ok {
+			if err := v.Validate(); err != nil {
+				return &FieldError{Field: path, Err: err}
+			}
+		}
+	}
+	val = val.Elem()
+
+	switch val.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		return validateValue(val, path, true)
+
+	case reflect.Struct:
 		for i := 0; i < val.NumField(); i++ {
 			field := val.Field(i)
 			fieldType := val.Type().Field(i)
+			if !fieldType.IsExported() && fieldType.Anonymous && field.Kind() == reflect.Struct {
+				// its exported fields are decoded as fields of the parent
+				if err := validateValue(field, path, false); err != nil {
+					return err
+				}
+				continue
+			}
 			if !fieldType.IsExported() || !field.CanInterface() {
 				continue
 			}
@@ -161,82 +172,22 @@ func validateNestedFields(obj interface{}, path string) error {
 				fieldPath = path + "." + fieldName
 			}
 
-			// Check if field value or pointer to field implements Validator
-			fieldInterface := field.Interface()
-			ptrValidated := false
-			if field.CanAddr() {
-				// Try pointer to field first (for pointer receiver methods)
-				if v, ok := field.Addr().Interface().(Validator); ok {
-					if err := v.Validate(); err != nil {
-						return &FieldError{Field: fieldPath, Err: err}
-					}
-					ptrValidated = true
-				}
-			}
-
-			// Only recurse if the pointer-receiver Validate wasn't already called,
-			// to avoid double-validating fields with pointer-receiver methods.
-			// When ptrValidated is true, we still recurse into struct fields
-			// but skip the top-level Validator check inside validateNested.
-			if ptrValidated {
-				if err := validateNestedFields(fieldInterface, fieldPath); err != nil {
-					return err
-				}
-			} else {
-				if err := validateNested(fieldInterface, fieldPath); err != nil {
-					return err
-				}
+			if err := validateValue(field, fieldPath, true); err != nil {
+				return err
 			}
 		}
-		return nil
-	}
 
-	// Recursively validate slice/array elements
-	if val.Kind() == reflect.Slice || val.Kind() == reflect.Array {
+	case reflect.Slice, reflect.Array:
 		for i := 0; i < val.Len(); i++ {
-			elem := val.Index(i)
-			elemPath := fmt.Sprintf("%s[%d]", path, i)
-
-			// Check if element or pointer to element implements Validator
-			ptrValidated := false
-			if elem.CanAddr() {
-				// Try pointer to element first (for pointer receiver methods)
-				if v, ok := elem.Addr().Interface().(Validator); ok {
-					if err := v.Validate(); err != nil {
-						return &FieldError{Field: elemPath, Err: err}
-					}
-					ptrValidated = true
-				}
-			}
-
-			if ptrValidated {
-				if err := validateNestedFields(elem.Interface(), elemPath); err != nil {
-					return err
-				}
-			} else {
-				if err := validateNested(elem.Interface(), elemPath); err != nil {
-					return err
-				}
+			if err := validateValue(val.Index(i), fmt.Sprintf("%s[%d]", path, i), true); err != nil {
+				return err
 			}
 		}
-		return nil
-	}
 
-	// Recursively validate map values
-	if val.Kind() == reflect.Map {
+	case reflect.Map:
 		iter := val.MapRange()
 		for iter.Next() {
-			mapVal := iter.Value()
-			keyPath := fmt.Sprintf("%s[%v]", path, iter.Key().Interface())
-
-			// For map values, we can't take address, so only check value directly
-			if v, ok := mapVal.Interface().(Validator); ok {
-				if err := v.Validate(); err != nil {
-					return &FieldError{Field: keyPath, Err: err}
-				}
-			}
-
-			if err := validateNested(mapVal.Interface(), keyPath); err != nil {
+			if err := validateValue(iter.Value(), fmt.Sprintf("%s[%v]", path, iter.Key().Interface()), true); err != nil {
 				return err
 			}
 		}

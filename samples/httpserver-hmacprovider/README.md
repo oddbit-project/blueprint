@@ -221,7 +221,7 @@ provider := hmacprovider.NewHmacProvider(keyProvider)
 
 // Sign request body
 body := []byte(`{"message":"test"}`)
-hash, timestamp, nonce, err := provider.Sign256("myKey", bytes.NewReader(body))
+hash, timestamp, nonce, err := provider.SignRequest256("myKey", req.Method, req.URL.RequestURI(), bytes.NewReader(body))
 if err != nil {
     log.Fatal(err)
 }
@@ -230,6 +230,7 @@ if err != nil {
 req.Header.Set("X-HMAC-Hash", hash)
 req.Header.Set("X-HMAC-Timestamp", timestamp)
 req.Header.Set("X-HMAC-Nonce", nonce)
+req.Header.Set("X-HMAC-Version", "2")
 ```
 
 ## Required Headers

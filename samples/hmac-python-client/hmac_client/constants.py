@@ -10,6 +10,13 @@ Compatible with Blueprint Go HMAC provider configuration.
 HEADER_HMAC_HASH = "X-HMAC-Hash"
 HEADER_HMAC_TIMESTAMP = "X-HMAC-Timestamp"
 HEADER_HMAC_NONCE = "X-HMAC-Nonce"
+HEADER_HMAC_VERSION = "X-HMAC-Version"
+
+# Signature scheme that covers the method, path and query (matching auth.HMACVersionRequest)
+HMAC_VERSION_REQUEST = "2"
+
+# First line of the signed message (matching requestScheme in provider/hmacprovider/provider.go)
+HMAC_REQUEST_SCHEME = "HMAC-SHA256-REQUEST-V2"
 
 # Default configuration values (matching provider/hmacprovider/container.go:16-19)
 DEFAULT_CONFIG = {

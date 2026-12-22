@@ -180,6 +180,15 @@ func (m *Manager) Regenerate(c *gin.Context) {
 		return
 	}
 
+	oldID := m.currentID(c)
+
+	// Take over changes made by other requests since the session was loaded, such as a logout
+	if err := m.saveExisting(oldID, oldSession); errors.Is(err, ErrSessionNotFound) {
+		oldSession.Values = make(map[string]any)
+	} else if err != nil {
+		m.logger.Error(err, "Failed to save session before regenerating it")
+	}
+
 	// Create a new session with the same data
 	newSession, newSessionID := m.store.Generate()
 	newSession.Values = oldSession.Values
@@ -197,18 +206,25 @@ func (m *Manager) Regenerate(c *gin.Context) {
 	m.setSessionCookie(c, newSessionID)
 
 	// Delete the old session
-	oldCookie, err := c.Cookie(m.config.CookieName)
-	if err == nil && oldCookie != "" {
-		_ = m.store.Delete(oldCookie)
+	if oldID != "" {
+		_ = m.store.Delete(oldID)
 	}
+}
+
+// currentID returns the ID of the session loaded by the middleware, or the cookie if the middleware did not run
+func (m *Manager) currentID(c *gin.Context) string {
+	if id := c.GetString(ContextSessionIDKey); id != "" {
+		return id
+	}
+	cookie, _ := c.Cookie(m.config.CookieName)
+	return cookie
 }
 
 // Clear removes the session
 func (m *Manager) Clear(c *gin.Context) {
 	// Delete the session from the store
-	cookie, err := c.Cookie(m.config.CookieName)
-	if err == nil && cookie != "" {
-		_ = m.store.Delete(cookie)
+	if id := m.currentID(c); id != "" {
+		_ = m.store.Delete(id)
 	}
 
 	// Clear the cookie

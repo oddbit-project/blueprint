@@ -22,6 +22,9 @@ from .constants import (
     HEADER_HMAC_HASH,
     HEADER_HMAC_TIMESTAMP, 
     HEADER_HMAC_NONCE,
+    HEADER_HMAC_VERSION,
+    HMAC_VERSION_REQUEST,
+    HMAC_REQUEST_SCHEME,
     DEFAULT_CONFIG,
     MAX_INPUT_SIZE
 )
@@ -189,6 +192,39 @@ class HMACClient:
 
         return hash_value, timestamp, nonce
     
+    def sign_request256(self, method: str, request_uri: str, body: bytes) -> Tuple[str, str, str]:
+        """
+        Generate a signature of an HTTP request that covers its method, request URI and body.
+
+        Compatible with Go HMACProvider.SignRequest256().
+
+        Args:
+            method: HTTP method
+            request_uri: Escaped path and query, as sent
+            body: Request body
+
+        Returns:
+            Tuple of (hash, timestamp, nonce)
+
+        Raises:
+            InputTooLargeError: If body exceeds size limit
+        """
+        self._check_input_size(body)
+
+        timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        nonce = str(uuid.uuid4())
+        prefix = "\n".join([HMAC_REQUEST_SCHEME, timestamp, nonce, method, request_uri, ""])
+
+        hash_value = hmac.new(
+            self.secret_key.encode('utf-8'),
+            prefix.encode('utf-8') + body,
+            hashlib.sha256
+        ).hexdigest()
+        if self.key_id != "":
+            hash_value = "{}.{}".format(self.key_id, hash_value)
+
+        return hash_value, timestamp, nonce
+
     def verify256(self, data: bytes, hash_value: str, timestamp: str, nonce: str) -> bool:
         """
         Verify secure HMAC-SHA256 signature with timestamp and nonce.
@@ -300,14 +336,18 @@ class HMACClient:
         body = self._prepare_request_body(json_data, data)
         
         # Generate HMAC signature
-        hash_value, timestamp, nonce = self.sign256(body)
+        request_uri = self.session.prepare_request(
+            requests.Request(method, url, params=kwargs.get('params'))
+        ).path_url
+        hash_value, timestamp, nonce = self.sign_request256(method, request_uri, body)
         
         # Add HMAC headers
         headers = kwargs.get('headers', {})
         headers.update({
             HEADER_HMAC_HASH: hash_value,
             HEADER_HMAC_TIMESTAMP: timestamp,
-            HEADER_HMAC_NONCE: nonce
+            HEADER_HMAC_NONCE: nonce,
+            HEADER_HMAC_VERSION: HMAC_VERSION_REQUEST
         })
         
         # Set content type for JSON

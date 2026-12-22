@@ -89,7 +89,7 @@ func (c *HMACClient) makeRequest(method, path string, body interface{}) (*http.R
 
 	// Generate HMAC signature
 	bodyReader := bytes.NewReader(requestBody)
-	hash, timestamp, nonce, err := c.provider.Sign256(c.keyId, bodyReader)
+	hash, timestamp, nonce, err := c.provider.SignRequest256(c.keyId, req.Method, req.URL.RequestURI(), bodyReader)
 	if err != nil {
 		return nil, fmt.Errorf("failed to sign request: %w", err)
 	}
@@ -98,6 +98,7 @@ func (c *HMACClient) makeRequest(method, path string, body interface{}) (*http.R
 	req.Header.Set(auth.HeaderHMACHash, hash)
 	req.Header.Set(auth.HeaderHMACTimestamp, timestamp)
 	req.Header.Set(auth.HeaderHMACNonce, nonce)
+	req.Header.Set(auth.HeaderHMACVersion, auth.HMACVersionRequest)
 
 	// Make request
 	return c.client.Do(req)

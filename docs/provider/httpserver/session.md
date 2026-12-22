@@ -186,8 +186,12 @@ warning for any other error (see [Unreadable Sessions](#unreadable-sessions)). A
 
 A custom store should also implement the optional `session.SessionUpdater` interface. Its
 `Update(id, session)` saves the session only if it still exists, atomically, and returns
-`session.ErrSessionNotFound` otherwise. Without it the middleware saves with `Set` after each request, so a
-request that is still running can restore a session deleted by a logout.
+`session.ErrSessionNotFound` otherwise. It should save only the values that changed since the session was loaded, or a
+request that is still running can restore an identity removed with `DeleteIdentity`. Without `Update` the middleware
+saves with `Set` after each request, which can also restore a session deleted by a logout.
+
+The built-in store does both atomically with a KV backend that implements `kv.AtomicSwapper` (the in-memory and Redis
+ones do). With other backends a short window remains.
 
 `ManagerWithStore()` accepts any `SessionStore` implementation:
 

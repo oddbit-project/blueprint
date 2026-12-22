@@ -338,20 +338,22 @@ server.UseAuth(authHMAC)
 
 **Required Headers:**
 ```http
-X-HMAC-Hash: sha256-calculated-signature
-X-HMAC-Timestamp: 1640995200
+X-HMAC-Hash: key-id.hex-encoded-signature
+X-HMAC-Timestamp: 2026-01-01T00:00:00Z
 X-HMAC-Nonce: unique-request-id
+X-HMAC-Version: 2
 Content-Type: application/json
 ```
 
 **Signature Calculation:**
 ```go
-// Pseudo-code for client-side signature generation
-timestamp := time.Now().Unix()
-nonce := generateUniqueNonce()
-message := httpMethod + "\n" + requestPath + "\n" + requestBody + "\n" + timestamp + "\n" + nonce
-signature := hmacSHA256(secret, message)
+hash, timestamp, nonce, err := hmacProvider.SignRequest256(keyId, req.Method, req.URL.RequestURI(), bytes.NewReader(body))
 ```
+
+The signature covers the method, path, query, timestamp, nonce and body; see
+[HMAC provider](../hmacprovider.md) for the message format. A request without `X-HMAC-Version` is verified with
+`Verify256`, which covers only the timestamp, nonce and body. Pass `auth.WithRequireSignedRequest()` to
+`NewHMACAuthProvider` to reject those once all clients are updated.
 
 #### Security Features
 

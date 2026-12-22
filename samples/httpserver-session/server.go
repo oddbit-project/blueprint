@@ -166,8 +166,7 @@ func (a *ApiServer) protectedDashboard(c *gin.Context) {
 
 // logout terminates current session
 func (a *ApiServer) logout(c *gin.Context) {
-	currentSession := session.Get(c)
-	currentSession.DeleteIdentity()
+	a.sessionMgr.Clear(c)
 
 	c.JSON(http.StatusOK, gin.H{
 		"status": "logged out successfully",
