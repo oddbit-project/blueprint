@@ -19,6 +19,10 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+// MaxPasswordLength is the maximum password length in bytes. Some algorithms hash the whole password in every
+// round, so an unlimited length would let a client use excessive CPU
+const MaxPasswordLength = 1024
+
 // HashType represents the different hash algorithms supported
 type HashType int
 
@@ -30,11 +34,16 @@ const (
 	HashTypeSHA512
 	HashTypeCrypt
 	HashTypePlain
-	HashTypeArgon2 // argon2i or argon2id (generates argon2id, verifies both)
+	HashTypeArgon2  // argon2i or argon2id (generates argon2id, verifies both)
+	HashTypeUnknown // unsupported hash format or disabled account; never matches a password
 )
 
 // HashPassword hashes a password using the specified algorithm
 func HashPassword(password string, hashType HashType) (string, error) {
+	if len(password) > MaxPasswordLength {
+		return "", fmt.Errorf("password cannot exceed %d bytes", MaxPasswordLength)
+	}
+
 	switch hashType {
 	case HashTypeBcrypt:
 		return HashBcrypt(password)
@@ -51,6 +60,9 @@ func HashPassword(password string, hashType HashType) (string, error) {
 	case HashTypeArgon2:
 		return HashArgon2(password)
 	case HashTypePlain:
+		if DetectHashType(password) != HashTypePlain {
+			return "", fmt.Errorf("password cannot be stored as plaintext: it would be read as a hash")
+		}
 		return password, nil
 	default:
 		return "", fmt.Errorf("unsupported hash type: %d", hashType)
@@ -59,6 +71,10 @@ func HashPassword(password string, hashType HashType) (string, error) {
 
 // VerifyPassword verifies a password against a hash
 func VerifyPassword(password, hash string) bool {
+	if len(password) > MaxPasswordLength {
+		return false
+	}
+
 	hashType := DetectHashType(hash)
 
 	switch hashType {
@@ -84,6 +100,8 @@ func VerifyPassword(password, hash string) bool {
 }
 
 // DetectHashType detects the hash type from a hash string
+// A string that starts like a hash ("$", "{") or a disabled account ("*", "!") but is not a supported format is
+// HashTypeUnknown, not a plaintext password
 func DetectHashType(hash string) HashType {
 	if strings.HasPrefix(hash, "$2y$") || strings.HasPrefix(hash, "$2a$") || strings.HasPrefix(hash, "$2b$") {
 		return HashTypeBcrypt
@@ -102,6 +120,12 @@ func DetectHashType(hash string) HashType {
 	}
 	if strings.HasPrefix(hash, "$argon2i$") || strings.HasPrefix(hash, "$argon2id$") {
 		return HashTypeArgon2
+	}
+	if hash != "" && strings.ContainsRune("${*!", rune(hash[0])) {
+		return HashTypeUnknown
+	}
+	if len(hash) == 20 && hash[0] == '_' { // BSDi extended DES crypt
+		return HashTypeUnknown
 	}
 	if len(hash) == 13 && !strings.Contains(hash, "$") {
 		return HashTypeCrypt
