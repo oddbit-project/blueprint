@@ -13,10 +13,7 @@ env:
   TRIVY_VERSION: 'v0.74.0'
 
 permissions:
-  contents: write
-  actions: read
-  id-token: write
-  attestations: write
+  contents: read
 
 jobs:
   sbom-and-scan:
@@ -24,10 +21,10 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version: '1.27.5'
 
@@ -61,19 +58,19 @@ jobs:
           ls -la sbom-providers/ 2>/dev/null || echo "No sbom-providers directory"
 
       - name: Upload Core SBOM Artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: sbom-core
           path: sbom.json
 
       - name: Upload Provider SBOMs Artifact
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: sbom-providers
           path: sbom-providers/
 
       - name: Install Trivy
-        uses: aquasecurity/setup-trivy@v0.3.1
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: ${{ env.TRIVY_VERSION }}
 
@@ -84,7 +81,7 @@ jobs:
         run: trivy sbom sbom.json --format json --output trivy-report.json
 
       - name: Upload Trivy Report
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: trivy-report
           path: trivy-report.json
@@ -93,17 +90,28 @@ jobs:
         run: |
           trivy sbom sbom.json --exit-code 1 --severity CRITICAL,HIGH
 
-      - name: Package SBOMs for Release
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          zip -j sbom-providers.zip sbom-providers/*.json
-          ls -la sbom.json sbom-providers.zip
+  # separate, so that only this job, which runs no third-party code, can write to the repository
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: sbom-and-scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download SBOMs and Trivy Report
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
 
       - name: Upload SBOMs to Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            sbom.json
-            sbom-providers.zip
-            trivy-report.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          zip -j sbom-providers.zip sbom-providers/*.json
+          # only a core release can become the latest one
+          latest=false
+          case "$TAG" in v*) latest=true ;; esac
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes "" --latest="$latest"
+          gh release upload "$TAG" sbom-core/sbom.json sbom-providers.zip trivy-report/trivy-report.json --clobber

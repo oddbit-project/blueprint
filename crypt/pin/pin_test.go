@@ -174,7 +174,7 @@ func TestUniqueness(t *testing.T) {
 	iterations := 1000
 
 	for i := 0; i < iterations; i++ {
-		pin, err := GenerateNumeric(9)
+		pin, err := GenerateNumeric(18) // long enough that a repeat by chance is practically impossible
 		if err != nil {
 			t.Fatalf("GenerateNumeric failed: %v", err)
 		}
@@ -187,7 +187,7 @@ func TestUniqueness(t *testing.T) {
 
 	seen = make(map[string]bool)
 	for i := 0; i < iterations; i++ {
-		pin, err := GenerateAlphanumeric(9)
+		pin, err := GenerateAlphanumeric(18)
 		if err != nil {
 			t.Fatalf("GenerateAlphanumeric failed: %v", err)
 		}

@@ -9,6 +9,8 @@ package etcd
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -838,6 +840,55 @@ func TestPutIfNotExists(t *testing.T) {
 
 	// Cleanup
 	_, _ = client.Delete(ctx, key)
+}
+
+// TestIssue168_CompareAndSwapWithEncryption tests compare-and-swap with encrypted values
+func TestIssue168_CompareAndSwapWithEncryption(t *testing.T) {
+	_, endpoint, cleanup := setupEtcdContainer(t)
+	defer cleanup()
+
+	client, err := NewClient(DefaultConfig().WithEndpoints(endpoint).WithEncryption([]byte("key")))
+	require.NoError(t, err)
+	defer client.Close()
+	ctx := context.Background()
+	key := "/test/cas"
+
+	swapped, err := client.CompareAndSwap(ctx, key, []byte("0"), []byte("1"))
+	require.NoError(t, err)
+	assert.False(t, swapped, "missing key")
+
+	require.NoError(t, client.Put(ctx, key, []byte("0")))
+	swapped, err = client.CompareAndSwap(ctx, key, []byte("other"), []byte("1"))
+	require.NoError(t, err)
+	assert.False(t, swapped)
+
+	// concurrent increments must not get lost
+	const workers, increments = 5, 10
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for done := 0; done < increments; {
+				value, err := client.Get(ctx, key)
+				if !assert.NoError(t, err) {
+					return
+				}
+				n, _ := strconv.Atoi(string(value))
+				swapped, err := client.CompareAndSwap(ctx, key, value, []byte(strconv.Itoa(n+1)))
+				if !assert.NoError(t, err) {
+					return
+				}
+				if swapped {
+					done++
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	value, err := client.Get(ctx, key)
+	require.NoError(t, err)
+	assert.Equal(t, strconv.Itoa(workers*increments), string(value))
 }
 
 // TestCompareAndSwap tests compare-and-swap operation

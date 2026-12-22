@@ -201,7 +201,7 @@ type Config struct {
     ConnectionTimeout    int      `json:"connectionTimeout"`    // Connection timeout in seconds
     QoS                  int      `json:"qos"`                  // Quality of Service (0, 1, 2)
     ClientID             string   `json:"clientId"`             // Client identifier
-    Retain               bool     `json:"retain"`               // Retain messages
+    Retain               bool     `json:"retain"`               // Publish as retained: the broker sends the last one to new subscribers (default: false)
     KeepAlive            int64    `json:"keepAlive"`            // Keep-alive interval in seconds
     AutoReconnect        bool     `json:"autoReconnect"`        // Auto-reconnect on disconnect
     PersistentSession    bool     `json:"persistentSession"`    // Maintain session across reconnects
