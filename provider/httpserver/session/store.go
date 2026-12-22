@@ -8,9 +8,14 @@ import (
 	"github.com/oddbit-project/blueprint/crypt/secure"
 	"github.com/oddbit-project/blueprint/log"
 	"github.com/oddbit-project/blueprint/provider/kv"
+	"maps"
+	"reflect"
 	"sync"
 	"time"
 )
+
+// maxUpdateAttempts limits the retries of Store.Update when other requests keep changing the session
+const maxUpdateAttempts = 50
 
 // SessionStore defines the interface for session storage backends.
 // Implement this interface to provide custom session storage (e.g. Redis, SQL).
@@ -26,7 +31,8 @@ type SessionStore interface {
 // SessionUpdater is implemented by session stores that can save a session only if it still exists.
 // With a store that does not implement it, a request in flight can restore a session deleted by a logout.
 type SessionUpdater interface {
-	// Update saves an existing session; returns ErrSessionNotFound if it does not exist
+	// Update saves an existing session; returns ErrSessionNotFound if it does not exist. It should save only the
+	// values that changed since the session was loaded, so that a concurrent DeleteIdentity is not undone
 	Update(id string, session *SessionData) error
 }
 
@@ -93,7 +99,12 @@ func (s *Store) WithMarshaller(marshaller Marshaller) *Store {
 }
 
 // Get retrieves a session from Client
+// The ID comes from the client: one without the format of a session ID may name an unrelated key in a shared
+// backend, and is reported as not found
 func (s *Store) Get(id string) (*SessionData, error) {
+	if !isSessionID(id) {
+		return nil, ErrSessionNotFound
+	}
 	data, err := s.backend.Get(id)
 	if err != nil {
 		return nil, err
@@ -102,17 +113,8 @@ func (s *Store) Get(id string) (*SessionData, error) {
 		return nil, ErrSessionNotFound
 	}
 
-	// Decrypt the data, if necessary
-	if s.crypt != nil {
-		data, err = s.crypt.Decrypt(data)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	// Deserialize the session
-	var session *SessionData
-	if session, err = s.marshaller.UnmarshalSession(data); err != nil {
+	session, err := s.decode(data)
+	if err != nil {
 		return nil, err
 	}
 
@@ -154,14 +156,161 @@ func (s *Store) Set(id string, session *SessionData) error {
 	}
 
 	// Save with expiration
-	return s.backend.SetTTL(id, data, expiration)
+	if err = s.backend.SetTTL(id, data, expiration); err != nil {
+		return err
+	}
+	session.raw = data
+	return nil
 }
 
-// Update saves a session only if it still exists, and returns ErrSessionNotFound otherwise, so a request
-// that is still running cannot restore a session deleted by a logout
-// The check is atomic if the backend implements kv.AtomicUpdater; with other backends, a session deleted
-// between the check and the write is restored
+// Update saves the values changed since the session was loaded, if it still exists, and returns
+// ErrSessionNotFound otherwise. Values changed meanwhile by other requests are kept and copied to session, so a
+// request that is still running cannot restore a session deleted by a logout, nor an identity removed by one.
+// A session that was not loaded or saved by the Store replaces the stored one.
+// The operation is atomic if the backend implements kv.AtomicSwapper. With other backends, a change made
+// between the read and the write is lost, and so is a deletion unless they implement kv.AtomicUpdater
 func (s *Store) Update(id string, session *SessionData) error {
+	if session.raw == nil {
+		return s.replace(id, session)
+	}
+
+	merge, changed, err := s.merger(session)
+	if err != nil {
+		return err
+	}
+	swapper, atomic := s.backend.(kv.AtomicSwapper)
+
+	// the first attempt expects the session to be as it was loaded, and needs no read
+	current := session.raw
+	for attempt := 0; attempt < maxUpdateAttempts; attempt++ {
+		if attempt > 0 || !atomic {
+			if current, err = s.backend.Get(id); err != nil {
+				return err
+			}
+			if current == nil {
+				return ErrSessionNotFound
+			}
+		}
+		merged, err := merge(current)
+		if err != nil {
+			return err
+		}
+
+		if !atomic {
+			if err = s.replace(id, merged); err != nil {
+				return err
+			}
+		} else if attempt == 0 || changed {
+			data, expiration, err := s.encode(merged)
+			if err != nil {
+				return err
+			}
+			swapped, err := swapper.CompareAndSwap(id, current, data, expiration)
+			if err != nil {
+				return err
+			}
+			if !swapped {
+				continue
+			}
+			merged.raw = data
+		} else {
+			// nothing to save, and the request that changed the session has just refreshed it
+			merged.raw = current
+		}
+		*session = *merged
+		return nil
+	}
+	return ErrSessionConflict
+}
+
+// merger returns a function that decodes a stored session and applies to it the changes made to session since it
+// was loaded, and whether there are any
+func (s *Store) merger(session *SessionData) (func(stored []byte) (*SessionData, error), bool, error) {
+	base, err := s.decode(session.raw)
+	if err != nil {
+		return nil, false, err
+	}
+	changed, removed := diffValues(base.Values, session.Values)
+	_, hadIdentity := base.Values[SessionIdentityKey]
+	createdChanged := !session.Created.Equal(base.Created)
+
+	merge := func(stored []byte) (*SessionData, error) {
+		merged, err := s.decode(stored)
+		if err != nil {
+			return nil, err
+		}
+		if merged.Values == nil {
+			merged.Values = make(map[string]any)
+		}
+		_, hasIdentity := merged.Values[SessionIdentityKey]
+		maps.Copy(merged.Values, changed)
+		for _, key := range removed {
+			delete(merged.Values, key)
+		}
+		if hadIdentity && !hasIdentity {
+			// logged out meanwhile; a changed identity must not log the user in again
+			delete(merged.Values, SessionIdentityKey)
+		}
+		if createdChanged {
+			merged.Created = session.Created
+		}
+		return merged, nil
+	}
+	return merge, len(changed)+len(removed) > 0 || createdChanged, nil
+}
+
+// consume deletes a session from the backend, and updates session with the changes made by other requests. The
+// changes made to session are not saved: its values, such as a new identity, must not be stored under this ID.
+// If the backend implements kv.AtomicSwapper, no change made by another request is lost in between
+func (s *Store) consume(id string, session *SessionData) error {
+	if session.raw == nil {
+		return s.Delete(id)
+	}
+	merge, _, err := s.merger(session)
+	if err != nil {
+		return err
+	}
+	swapper, atomic := s.backend.(kv.AtomicSwapper)
+	// there is no compare-and-delete: empty the session if it is unchanged, then delete it
+	empty, expiration, err := s.encode(&SessionData{ID: session.ID, Created: session.Created})
+	if err != nil {
+		return err
+	}
+
+	current := session.raw
+	for attempt := 0; attempt < maxUpdateAttempts; attempt++ {
+		if attempt > 0 || !atomic {
+			if current, err = s.backend.Get(id); err != nil {
+				return err
+			}
+			if current == nil {
+				return ErrSessionNotFound
+			}
+		}
+		merged, err := merge(current)
+		if err != nil {
+			return err
+		}
+		if atomic {
+			swapped, err := swapper.CompareAndSwap(id, current, empty, expiration)
+			if err != nil {
+				return err
+			}
+			if !swapped {
+				continue
+			}
+		}
+		if err = s.Delete(id); err != nil {
+			return err
+		}
+		*session = *merged
+		return nil
+	}
+	return ErrSessionConflict
+}
+
+// replace saves a session only if it still exists, and returns ErrSessionNotFound otherwise
+func (s *Store) replace(id string, session *SessionData) error {
 	data, expiration, err := s.encode(session)
 	if err != nil {
 		return err
@@ -175,6 +324,7 @@ func (s *Store) Update(id string, session *SessionData) error {
 		if !updated {
 			return ErrSessionNotFound
 		}
+		session.raw = data
 		return nil
 	}
 
@@ -185,7 +335,45 @@ func (s *Store) Update(id string, session *SessionData) error {
 	if existing == nil {
 		return ErrSessionNotFound
 	}
-	return s.backend.SetTTL(id, data, expiration)
+	if err = s.backend.SetTTL(id, data, expiration); err != nil {
+		return err
+	}
+	session.raw = data
+	return nil
+}
+
+// diffValues returns the values that were set or changed from base to current, and the keys that were removed
+func diffValues(base, current map[string]any) (map[string]any, []string) {
+	changed := make(map[string]any)
+	for key, value := range current {
+		if old, ok := base[key]; !ok || !reflect.DeepEqual(old, value) {
+			changed[key] = value
+		}
+	}
+	var removed []string
+	for key := range base {
+		if _, ok := current[key]; !ok {
+			removed = append(removed, key)
+		}
+	}
+	return changed, removed
+}
+
+// decode decrypts, if necessary, and deserializes a stored session
+func (s *Store) decode(data []byte) (*SessionData, error) {
+	raw := data
+	if s.crypt != nil {
+		var err error
+		if data, err = s.crypt.Decrypt(data); err != nil {
+			return nil, err
+		}
+	}
+	session, err := s.marshaller.UnmarshalSession(data)
+	if err != nil {
+		return nil, err
+	}
+	session.raw = raw
+	return session, nil
 }
 
 // encode updates the last accessed time and returns the serialized session and its ttl
@@ -217,7 +405,11 @@ func (s *Store) encode(session *SessionData) ([]byte, time.Duration, error) {
 }
 
 // Delete removes a session from Client
+// An ID without the format of a session ID is ignored, see Get
 func (s *Store) Delete(id string) error {
+	if !isSessionID(id) {
+		return nil
+	}
 	return s.backend.Delete(id)
 }
 

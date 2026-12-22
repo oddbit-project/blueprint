@@ -785,8 +785,14 @@ cfg := &franz.BaseConfig{
             // PasswordEnvVar: "OAUTH_CLIENT_SECRET",
         },
     },
+    ClientConfig: tlsProvider.ClientConfig{
+        TLSEnable: true, // Required for OAuth
+    },
 }
 ```
+
+The provider gets access tokens from `OAuthTokenURL` with the client credentials grant, and sends only the access token
+to the broker. Use an `https` token URL: the client secret is sent to it.
 
 ## Record Builder
 
@@ -917,6 +923,8 @@ ErrNilHandler           // handler function is nil
 ErrNilContext           // context is nil
 ErrMissingAWSRegion     // AWS region is required for MSK IAM authentication
 ErrMissingOAuthTokenURL // OAuth token URL is required for OAuth authentication
+ErrMissingOAuthClientID // OAuth client ID is required for OAuth authentication
+ErrOAuthRequiresTLS     // OAuth authentication requires tlsEnable
 ```
 
 ## Best Practices

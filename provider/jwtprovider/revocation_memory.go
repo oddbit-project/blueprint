@@ -13,6 +13,7 @@ type MemoryRevocationBackend struct {
 	revokedTokens  map[string]*RevokedToken
 	userTokens     map[string][]string // userID -> []tokenID
 	tokenMetadata  map[string]*TokenMetadata // tokenID -> metadata
+	userCutoffs    map[string]time.Time // userID -> issue time up to which all tokens are revoked
 	mutex          sync.RWMutex
 	cleanupTicker  *time.Ticker
 	stopCleanup    chan bool
@@ -25,6 +26,7 @@ func NewMemoryRevocationBackend() *MemoryRevocationBackend {
 		revokedTokens: make(map[string]*RevokedToken),
 		userTokens:    make(map[string][]string),
 		tokenMetadata: make(map[string]*TokenMetadata),
+		userCutoffs:   make(map[string]time.Time),
 		stopCleanup:   make(chan bool),
 	}
 
@@ -74,10 +76,23 @@ func (m *MemoryRevocationBackend) IsTokenRevoked(tokenID string) bool {
 	return isRevoked
 }
 
-// RevokeAllUserTokens revokes all tokens for a specific user
+// IsUserRevoked returns true if all tokens issued to the user up to issuedAt or later were revoked
+func (m *MemoryRevocationBackend) IsUserRevoked(userID string, issuedAt time.Time) bool {
+	m.mutex.RLock()
+	defer m.mutex.RUnlock()
+	cutoff, exists := m.userCutoffs[userID]
+	return exists && !issuedAt.After(cutoff)
+}
+
+// RevokeAllUserTokens revokes all tokens issued to a specific user up to issuedBefore, tracked or not
+// The revocation is kept until the backend is closed, as the lifetime of untracked tokens is not known
 func (m *MemoryRevocationBackend) RevokeAllUserTokens(userID string, issuedBefore time.Time) error {
 	m.mutex.Lock()
 	defer m.mutex.Unlock()
+
+	if issuedBefore.After(m.userCutoffs[userID]) {
+		m.userCutoffs[userID] = issuedBefore
+	}
 
 	tokenIDs, exists := m.userTokens[userID]
 	if !exists || len(tokenIDs) == 0 {
@@ -96,6 +111,9 @@ func (m *MemoryRevocationBackend) RevokeAllUserTokens(userID string, issuedBefor
 		// Get token metadata for proper expiration
 		var expiresAt time.Time
 		if metadata, hasMetadata := m.tokenMetadata[tokenID]; hasMetadata {
+			if metadata.IssuedAt.After(issuedBefore) {
+				continue
+			}
 			expiresAt = metadata.ExpiresAt
 		} else {
 			// Fallback to 24 hours if no metadata
@@ -196,6 +214,7 @@ func (m *MemoryRevocationBackend) Close() error {
 	m.revokedTokens = make(map[string]*RevokedToken)
 	m.userTokens = make(map[string][]string)
 	m.tokenMetadata = make(map[string]*TokenMetadata)
+	m.userCutoffs = make(map[string]time.Time)
 	m.mutex.Unlock()
 
 	return nil

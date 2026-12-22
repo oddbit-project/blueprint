@@ -50,7 +50,7 @@ func NewRepository(ctx context.Context, conn clickhouse.Conn, tableName string) 
 		tableName:  tableName,
 		mapper:     &structMap{},
 		dialect:    goqu.Dialect(dialectName),
-		sqlDialect: qb.DefaultSqlDialect(),
+		sqlDialect: sqlDialect(),
 	}
 }
 

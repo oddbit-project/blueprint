@@ -4,6 +4,7 @@
 package kv
 
 import (
+	"bytes"
 	"sync"
 	"time"
 )
@@ -26,6 +27,13 @@ type AtomicSetter interface {
 type AtomicUpdater interface {
 	// SetXX sets a key value with ttl only if the key already exists; returns true if the key was set
 	SetXX(k string, v []byte, ttl time.Duration) (bool, error)
+}
+
+// AtomicSwapper is implemented by KV backends that support an atomic compare-and-swap operation
+type AtomicSwapper interface {
+	// CompareAndSwap sets a key value with ttl only if the key exists and its value equals old; returns true
+	// if the key was set
+	CompareAndSwap(k string, old, v []byte, ttl time.Duration) (bool, error)
 }
 
 type record struct {
@@ -108,6 +116,21 @@ func (mkv *memkv) SetXX(k string, v []byte, ttl time.Duration) (bool, error) {
 	mkv.m.Lock()
 	defer mkv.m.Unlock()
 	if r, ok := mkv.data[k]; !ok || r.expired(time.Now()) {
+		return false, nil
+	}
+	mkv.data[k] = &record{
+		data:    v,
+		created: time.Now(),
+		ttl:     ttl,
+	}
+	return true, nil
+}
+
+// CompareAndSwap sets a key value with ttl only if the key exists, is not expired, and its value equals old
+func (mkv *memkv) CompareAndSwap(k string, old, v []byte, ttl time.Duration) (bool, error) {
+	mkv.m.Lock()
+	defer mkv.m.Unlock()
+	if r, ok := mkv.data[k]; !ok || r.expired(time.Now()) || !bytes.Equal(r.data, old) {
 		return false, nil
 	}
 	mkv.data[k] = &record{

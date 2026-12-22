@@ -180,6 +180,20 @@ func (m *Manager) Regenerate(c *gin.Context) {
 		return
 	}
 
+	oldID := m.currentID(c)
+
+	// Delete the old session, taking over changes made by other requests since it was loaded, such as a logout.
+	// If that fails, its values may be out of date and are not carried over
+	if err := m.consume(oldID, oldSession); err != nil {
+		oldSession.Values = make(map[string]any)
+		if !errors.Is(err, ErrSessionNotFound) {
+			m.logger.Error(err, "Failed to read session to regenerate, starting an empty one")
+			if err = m.store.Delete(oldID); err != nil {
+				m.logger.Error(err, "Failed to delete the old session")
+			}
+		}
+	}
+
 	// Create a new session with the same data
 	newSession, newSessionID := m.store.Generate()
 	newSession.Values = oldSession.Values
@@ -195,20 +209,35 @@ func (m *Manager) Regenerate(c *gin.Context) {
 
 	// Set the new cookie
 	m.setSessionCookie(c, newSessionID)
+}
 
-	// Delete the old session
-	oldCookie, err := c.Cookie(m.config.CookieName)
-	if err == nil && oldCookie != "" {
-		_ = m.store.Delete(oldCookie)
+// consume updates session with the changes made by other requests, and deletes it from the store
+func (m *Manager) consume(id string, session *SessionData) error {
+	if store, ok := m.store.(*Store); ok {
+		return store.consume(id, session)
 	}
+	if updater, ok := m.store.(SessionUpdater); ok {
+		if err := updater.Update(id, session); err != nil {
+			return err
+		}
+	}
+	return m.store.Delete(id)
+}
+
+// currentID returns the ID of the session loaded by the middleware, or the cookie if the middleware did not run
+func (m *Manager) currentID(c *gin.Context) string {
+	if id := c.GetString(ContextSessionIDKey); id != "" {
+		return id
+	}
+	cookie, _ := c.Cookie(m.config.CookieName)
+	return cookie
 }
 
 // Clear removes the session
 func (m *Manager) Clear(c *gin.Context) {
 	// Delete the session from the store
-	cookie, err := c.Cookie(m.config.CookieName)
-	if err == nil && cookie != "" {
-		_ = m.store.Delete(cookie)
+	if id := m.currentID(c); id != "" {
+		_ = m.store.Delete(id)
 	}
 
 	// Clear the cookie

@@ -14,6 +14,9 @@ const (
 	ErrTokenAlreadyRevoked = utils.Error("token is already revoked")
 	ErrInvalidTokenID      = utils.Error("invalid token ID")
 	ErrRevocationFailed    = utils.Error("token revocation failed")
+
+	// ErrUserRevocationUnsupported is returned by RevokeAllUserTokens if it would have no effect
+	ErrUserRevocationUnsupported = utils.Error("revoking all user tokens requires TrackUserTokens or a backend that implements UserRevocationBackend")
 )
 
 // RevocationBackend defines the interface for token revocation storage
@@ -41,6 +44,14 @@ type RevocationBackend interface {
 
 	// GetUserTokens returns all active tokens for a user
 	GetUserTokens(userID string) []string
+}
+
+// UserRevocationBackend is implemented by revocation backends whose RevokeAllUserTokens covers every token of the
+// user, tracked or not
+type UserRevocationBackend interface {
+	// IsUserRevoked returns true if RevokeAllUserTokens was called for the user with an issuedBefore equal to or
+	// after issuedAt
+	IsUserRevoked(userID string, issuedAt time.Time) bool
 }
 
 // RevokedToken represents a revoked token
@@ -104,6 +115,13 @@ func (rm *RevocationManager) RevokeAllUserTokens(userID string, issuedBefore tim
 		return ErrInvalidTokenID
 	}
 	return rm.backend.RevokeAllUserTokens(userID, issuedBefore)
+}
+
+// IsUserRevoked checks if a token issued to a user at issuedAt was revoked by RevokeAllUserTokens
+// Always false if the backend does not implement UserRevocationBackend
+func (rm *RevocationManager) IsUserRevoked(userID string, issuedAt time.Time) bool {
+	backend, ok := rm.backend.(UserRevocationBackend)
+	return ok && userID != "" && backend.IsUserRevoked(userID, issuedAt)
 }
 
 // CleanupExpired removes expired revocation entries

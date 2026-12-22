@@ -22,6 +22,9 @@ const (
 	// methods called on a nil receiver
 	ErrNilProducer = utils.Error("publisher is nil")
 
+	// ErrInvalidServerURL does not include the URL, as it may contain credentials
+	ErrInvalidServerURL = utils.Error("Invalid server URL; reserved characters in credentials must be percent-encoded")
+
 	ErrInvalidAuthType = utils.Error("Invalid authentication type")
 	ErrTLSNotEnabled   = tlsProvider.ErrTLSNotEnabled
 	ErrNilConfig       = utils.Error("Config is nil")

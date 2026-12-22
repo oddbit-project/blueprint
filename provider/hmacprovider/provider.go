@@ -27,6 +27,9 @@ const (
 	MaxInputSize       = 32 * 1024 * 1024 // 32MB
 )
 
+// requestScheme identifies the MAC input of SignRequest256
+const requestScheme = "HMAC-SHA256-REQUEST-V2"
+
 type HMACProvider struct {
 	secretProvider HMACKeyProvider
 	nonceStore     store.NonceStore // nonce storage (defaults to memory)
@@ -91,7 +94,7 @@ func (h *HMACProvider) SHA256Sign(keyId string, data io.Reader) (string, error) 
 	// Check if we hit the limit
 	if len(content) == h.maxInputSize {
 		// Try to read one more byte to see if there's more data
-		if _, err := data.Read(make([]byte, 1)); err != io.EOF {
+		if n, err := io.ReadFull(data, make([]byte, 1)); n > 0 || err != io.EOF {
 			return "", errors.New("input too large")
 		}
 	}
@@ -146,7 +149,7 @@ func (h *HMACProvider) SHA256Verify(data io.Reader, hash string) (string, bool, 
 	// Check if we hit the limit
 	if len(content) == h.maxInputSize {
 		// Try to read one more byte to see if there's more data
-		if _, err := data.Read(make([]byte, 1)); err != io.EOF {
+		if n, err := io.ReadFull(data, make([]byte, 1)); n > 0 || err != io.EOF {
 			return "", false, errors.New("input too large")
 		}
 	}
@@ -165,7 +168,39 @@ func (h *HMACProvider) SHA256Verify(data io.Reader, hash string) (string, bool, 
 }
 
 // Sign256 generates a HMAC256 signature using timestamp and nonce
+// The signature does not cover the target of a request; to sign HTTP requests, use SignRequest256
 func (h *HMACProvider) Sign256(keyId string, data io.Reader) (hash string, timestamp string, nonce string, err error) {
+	return h.sign256(keyId, data, contentPrefix)
+}
+
+// SignRequest256 generates a HMAC256 signature of an HTTP request that covers its method, request URI (escaped
+// path and query, as in http.Request.URL.RequestURI()) and body, using timestamp and nonce
+func (h *HMACProvider) SignRequest256(keyId string, method string, requestURI string, body io.Reader) (hash string, timestamp string, nonce string, err error) {
+	prefix, err := requestPrefix(method, requestURI)
+	if err != nil {
+		return "", "", "", err
+	}
+	return h.sign256(keyId, body, prefix)
+}
+
+// contentPrefix returns the MAC input that precedes the content signed by Sign256
+func contentPrefix(timestamp, nonce string) string {
+	return timestamp + ":" + nonce + ":"
+}
+
+// requestPrefix returns a function that builds the MAC input that precedes the body signed by SignRequest256
+// The first line keeps it distinct from the input of Sign256, which starts with a timestamp. No field can contain
+// the separator
+func requestPrefix(method, requestURI string) (func(timestamp, nonce string) string, error) {
+	if method == "" || requestURI == "" || strings.Contains(method, "\n") || strings.Contains(requestURI, "\n") {
+		return nil, ErrInvalidRequest
+	}
+	return func(timestamp, nonce string) string {
+		return strings.Join([]string{requestScheme, timestamp, nonce, method, requestURI, ""}, "\n")
+	}, nil
+}
+
+func (h *HMACProvider) sign256(keyId string, data io.Reader, prefix func(timestamp, nonce string) string) (hash string, timestamp string, nonce string, err error) {
 	secret, err := h.secretProvider.FetchSecret(keyId)
 	if err != nil {
 		return "", "", "", err
@@ -187,7 +222,7 @@ func (h *HMACProvider) Sign256(keyId string, data io.Reader) (hash string, times
 	// Check if we hit the limit
 	if len(content) == h.maxInputSize {
 		// Try to read one more byte to see if there's more data
-		if _, err1 := data.Read(make([]byte, 1)); err1 != io.EOF {
+		if n, err1 := io.ReadFull(data, make([]byte, 1)); n > 0 || err1 != io.EOF {
 			err = errors.New("input too large")
 			return
 		}
@@ -199,10 +234,7 @@ func (h *HMACProvider) Sign256(keyId string, data io.Reader) (hash string, times
 	}
 
 	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte(timestamp))
-	mac.Write([]byte(":"))
-	mac.Write([]byte(nonce))
-	mac.Write([]byte(":"))
+	mac.Write([]byte(prefix(timestamp, nonce)))
 	mac.Write(content)
 	hash = hex.EncodeToString(mac.Sum(nil))
 	if keyId != "" {
@@ -224,15 +256,31 @@ func (h *HMACProvider) verifyTimestamp(ts string) bool {
 
 // Verify256 verifies a HMAC256 signature using timestamp and nonce
 // Returns keyId(if any), true if success, and an optional error code
+// data is read only after the key id, timestamp and hash format are checked, up to the maximum input size
 func (h *HMACProvider) Verify256(data io.Reader, hash string, timestamp string, nonce string) (string, bool, error) {
+	return h.verify256(data, hash, timestamp, nonce, contentPrefix)
+}
+
+// VerifyRequest256 verifies a HMAC256 signature created with SignRequest256
+// Returns keyId(if any), true if success, and an optional error code
+// body is read only after the key id, timestamp and hash format are checked, up to the maximum input size
+func (h *HMACProvider) VerifyRequest256(method string, requestURI string, body io.Reader, hash string, timestamp string, nonce string) (string, bool, error) {
+	prefix, err := requestPrefix(method, requestURI)
+	if err != nil {
+		return "", false, err
+	}
+	return h.verify256(body, hash, timestamp, nonce, prefix)
+}
+
+func (h *HMACProvider) verify256(data io.Reader, hash string, timestamp string, nonce string, prefix func(timestamp, nonce string) string) (string, bool, error) {
 	// Validate inputs first
 	if hash == "" || timestamp == "" || nonce == "" {
 		return "", false, errors.New("invalid request")
 	}
 
-	// ":" separates the fields in the MAC input: a nonce containing it could absorb the start of the
+	// ":" and "\n" separate the fields in the MAC input: a nonce containing one could absorb the start of the
 	// signed content, giving the same MAC with a nonce that was never seen
-	if strings.Contains(nonce, ":") {
+	if strings.ContainsAny(nonce, ":\n") {
 		return "", false, ErrInvalidRequest
 	}
 
@@ -274,7 +322,7 @@ func (h *HMACProvider) Verify256(data io.Reader, hash string, timestamp string, 
 	// Check if we hit the limit
 	if len(content) == h.maxInputSize {
 		// Try to read one more byte to see if there's more data
-		if _, err := data.Read(make([]byte, 1)); err != io.EOF {
+		if n, err := io.ReadFull(data, make([]byte, 1)); n > 0 || err != io.EOF {
 			return "", false, ErrInvalidRequest
 		}
 	}
@@ -286,10 +334,7 @@ func (h *HMACProvider) Verify256(data io.Reader, hash string, timestamp string, 
 	}
 
 	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte(timestamp))
-	mac.Write([]byte(":"))
-	mac.Write([]byte(nonce))
-	mac.Write([]byte(":"))
+	mac.Write([]byte(prefix(timestamp, nonce)))
 	mac.Write(content)
 	expectedMAC := mac.Sum(nil)
 

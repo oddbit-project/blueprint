@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.12.0] - 2026-12-22
+
+Requires Blueprint core v0.19.0.
+
+### Security
+
+- Credentials in the server URL are no longer logged when a connection fails, and a URL that cannot be parsed returns
+  the new `ErrInvalidServerURL`, without the URL.
+
 ### Breaking changes
 
 - Requires Go 1.27.5 (was 1.26.5), whose standard library fixes CVE-2026-97044, CVE-2026-97047,

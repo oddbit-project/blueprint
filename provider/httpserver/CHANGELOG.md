@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.13.0] - 2026-12-22
+
+Requires Blueprint core v0.19.0 (uses `kv.AtomicSwapper`), `provider/hmacprovider` v0.12.0 (uses
+`SignRequest256`), `provider/htpasswd` v0.11.0 and `provider/jwtprovider` v0.12.0, which carry security fixes.
+
+### Security
+
+- HMAC authentication can cover the method, path and query. A signature captured in transit was valid for any route.
+  Clients sign with `SignRequest256` and send `X-HMAC-Version: 2`; the old scheme is still accepted until the server
+  passes the new `auth.WithRequireSignedRequest()`. **Set it once all clients are updated**; until then old signatures
+  remain usable on any route.
+- HMAC authentication reads the request body only after checking the key, timestamp and hash format, and no further
+  than the provider's maximum input size. It used to read all of it first.
+- Saving a session keeps the changes of concurrent requests. A request still running could restore an identity
+  removed with `DeleteIdentity`, and `Regenerate` could restore a deleted session. The save is atomic with KV backends that implement `kv.AtomicSwapper`.
+- Session cookies that do not have the format of a session ID are ignored, and `Clear` and `Regenerate` delete the
+  session that was loaded, not the key named by the cookie. A client could delete unrelated keys of a shared KV.
+- `Validate()` methods with a pointer receiver are called on every nested value. They were skipped in structs two or
+  more levels deep, arrays, map values and interfaces.
+
+### Breaking changes
+
+- `session.Store.Get` and `Delete` accept only IDs with the format of `GenerateSessionID`.
+- Requests that were accepted because a nested `Validate()` was skipped are now rejected.
+
 ## [v0.12.0] - 2026-12-22
 
 Requires Blueprint core v0.18.0 (uses `kv.AtomicUpdater`). Requires `provider/hmacprovider` v0.11.0 and

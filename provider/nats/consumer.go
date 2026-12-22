@@ -144,7 +144,7 @@ func NewConsumer(cfg *ConsumerConfig, logger *log.Logger) (*Consumer, error) {
 	})
 	if err != nil {
 		logger.Error(err, "Failed to connect to NATS", log.KV{
-			"url":     cfg.URL,
+			"url":     redactURL(cfg.URL),
 			"subject": cfg.Subject,
 		})
 		return nil, err

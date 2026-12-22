@@ -201,3 +201,30 @@ func TestMemoryKVSetNXConcurrent(t *testing.T) {
 	wg.Wait()
 	assert.Equal(t, 1, success)
 }
+
+func TestMemoryKVCompareAndSwap(t *testing.T) {
+	store := NewMemoryKV()
+	swapper := store.(AtomicSwapper)
+
+	swapped, err := swapper.CompareAndSwap("k", nil, []byte("new"), time.Hour)
+	assert.NoError(t, err)
+	assert.False(t, swapped, "missing key")
+
+	assert.NoError(t, store.SetTTL("expired", []byte("old"), time.Nanosecond))
+	time.Sleep(time.Millisecond)
+	swapped, err = swapper.CompareAndSwap("expired", []byte("old"), []byte("new"), time.Hour)
+	assert.NoError(t, err)
+	assert.False(t, swapped, "expired key")
+
+	assert.NoError(t, store.SetTTL("k", []byte("old"), time.Hour))
+	swapped, err = swapper.CompareAndSwap("k", []byte("other"), []byte("new"), time.Hour)
+	assert.NoError(t, err)
+	assert.False(t, swapped, "different value")
+
+	swapped, err = swapper.CompareAndSwap("k", []byte("old"), []byte("new"), time.Hour)
+	assert.NoError(t, err)
+	assert.True(t, swapped)
+	v, err := store.Get("k")
+	assert.NoError(t, err)
+	assert.Equal(t, []byte("new"), v)
+}

@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.11.0] - 2026-12-22
+
+### Security
+
+- An unsupported hash (`$6$...`, `{SSHA}...`) or a disabled account (`*`, `!`) is no longer compared as a plaintext
+  password. It is detected as the new `HashTypeUnknown` and never matches.
+- Passwords are limited to 1024 bytes (`MaxPasswordLength`). Verifying a very long one against an APR1 hash used
+  seconds of CPU.
+
+### Breaking changes
+
+- Plaintext passwords that start with `$`, `{`, `*` or `!`, or have 20 characters and start with
+  `_`, no longer match, and cannot be created.
+
 ## [v0.10.0] - 2026-12-22
 
 ### Security

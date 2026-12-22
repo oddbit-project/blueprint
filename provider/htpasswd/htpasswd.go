@@ -282,6 +282,10 @@ func ValidatePassword(password string) error {
 		return fmt.Errorf("password cannot be empty")
 	}
 
+	if len(password) > MaxPasswordLength {
+		return fmt.Errorf("password cannot exceed %d bytes", MaxPasswordLength)
+	}
+
 	// Check for valid UTF-8 encoding
 	if !utf8.ValidString(password) {
 		return fmt.Errorf("password must be valid UTF-8")

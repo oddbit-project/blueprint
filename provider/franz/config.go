@@ -5,6 +5,7 @@ package franz
 
 import (
 	"context"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -18,6 +19,8 @@ import (
 	"github.com/twmb/franz-go/pkg/sasl/oauth"
 	"github.com/twmb/franz-go/pkg/sasl/plain"
 	"github.com/twmb/franz-go/pkg/sasl/scram"
+	"golang.org/x/oauth2"
+	"golang.org/x/oauth2/clientcredentials"
 )
 
 // Authentication types
@@ -109,6 +112,9 @@ func (c *BaseConfig) Validate() error {
 	}
 	if c.AuthType != "" && !slices.Contains(validAuthTypes, c.AuthType) {
 		return ErrInvalidAuthType
+	}
+	if c.AuthType == AuthTypeOAuth && !c.TLSEnable {
+		return ErrOAuthRequiresTLS
 	}
 	return nil
 }
@@ -575,10 +581,17 @@ func createAWSMSKIAMMechanism(cfg *BaseConfig) (sasl.Mechanism, error) {
 	}), nil
 }
 
-// createOAuthMechanism creates OAuth/OIDC SASL mechanism
+// oauthTokenTimeout limits a request to the OAuth token endpoint
+const oauthTokenTimeout = 30 * time.Second
+
+// createOAuthMechanism creates OAuth/OIDC SASL mechanism, which gets access tokens from the token endpoint with the
+// client credentials grant
 func createOAuthMechanism(cfg *BaseConfig) (sasl.Mechanism, error) {
 	if cfg.OAuthTokenURL == "" {
 		return nil, ErrMissingOAuthTokenURL
+	}
+	if cfg.OAuthClientID == "" {
+		return nil, ErrMissingOAuthClientID
 	}
 
 	// Get the OAuth secret from secure credential config
@@ -590,11 +603,21 @@ func createOAuthMechanism(cfg *BaseConfig) (sasl.Mechanism, error) {
 		defer credential.Clear()
 	}
 
+	oauthConfig := clientcredentials.Config{
+		ClientID:     cfg.OAuthClientID,
+		ClientSecret: oauthSecret,
+		TokenURL:     cfg.OAuthTokenURL,
+		Scopes:       strings.Fields(cfg.OAuthScope),
+	}
+	// the token source caches the token and fetches a new one when it expires, so it outlives any one request
+	tokens := oauthConfig.TokenSource(context.WithValue(context.Background(), oauth2.HTTPClient,
+		&http.Client{Timeout: oauthTokenTimeout}))
+
 	return oauth.Oauth(func(ctx context.Context) (oauth.Auth, error) {
-		// In a real implementation, you would fetch a token from the OAuth server
-		// This is a basic implementation - production use should handle token refresh
-		return oauth.Auth{
-			Token: oauthSecret, // For simple cases, this could be a pre-fetched token
-		}, nil
+		token, err := tokens.Token()
+		if err != nil {
+			return oauth.Auth{}, err
+		}
+		return oauth.Auth{Token: token.AccessToken}, nil
 	}), nil
 }

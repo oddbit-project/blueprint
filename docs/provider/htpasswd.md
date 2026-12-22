@@ -199,7 +199,12 @@ err = htpasswd.ValidatePassword("\xFF\xFE") // Not valid - invalid UTF-8
 **Password constraints:**
 
 - Must not be empty
+- Maximum 1024 bytes length (`MaxPasswordLength`)
 - Must be valid UTF-8
+- A plaintext password cannot start with `$`, `{`, `*` or `!`
+
+An entry that starts with one of those characters and is not a supported hash, such as `$6$...` or a disabled account
+(`*`, `!`), is detected as `HashTypeUnknown` and never matches a password.
 
 ## Command-Line Tool
 

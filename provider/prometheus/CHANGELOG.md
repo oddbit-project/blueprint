@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v0.12.0] - 2026-12-22
+
+Requires Blueprint core v0.19.0 and `provider/httpserver` v0.13.0.
+
+### Security
+
+- Requires `provider/httpserver` v0.13.0, which includes the security fixes of v0.12.0 and v0.13.0; see its changelog.
+  An empty `trustedProxies` now trusts no proxy.
+
 ### Breaking changes
 
 - Requires Go 1.27.5 (was 1.26.5), whose standard library fixes CVE-2026-97044, CVE-2026-97047,

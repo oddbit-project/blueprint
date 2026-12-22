@@ -43,6 +43,7 @@ const (
 	ErrInvalidSameSite               = utils.Error("invalid sameSite value")
 	ErrInvalidCleanupIntervalSeconds = utils.Error("session cleanup interval seconds must be a positive integer")
 	ErrSessionNotFound               = utils.Error("session not found")
+	ErrSessionConflict               = utils.Error("session changed too often to be saved")
 	ErrSessionExpired                = utils.Error("session expired")
 )
 

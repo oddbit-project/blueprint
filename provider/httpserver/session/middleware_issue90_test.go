@@ -112,7 +112,7 @@ func TestMiddleware_Issue90_DecryptFailureIsLogged(t *testing.T) {
 func TestMiddleware_Issue90_BackendReadFailureIsLogged(t *testing.T) {
 	backendErr := errors.New("kv get failed: backend unavailable")
 	env := newIssue90Env(t, &failingGetKV{KV: kv.NewMemoryKV(), err: backendErr}, false)
-	const id = "cookie-value-for-backend-failure"
+	id := generateSessionID()
 
 	newID := env.request(t, id)
 
@@ -165,7 +165,7 @@ func TestMiddleware_Issue90_ValidSessionNotLogged(t *testing.T) {
 // Issue #90 claim 1, second shape: an undecodable record in an unencrypted store is logged.
 func TestMiddleware_Issue90_UndecodableSessionIsLogged(t *testing.T) {
 	env := newIssue90Env(t, kv.NewMemoryKV(), false)
-	const id = "cookie-value-for-undecodable-record"
+	id := generateSessionID()
 	require.NoError(t, env.backend.SetTTL(id, []byte("not a gob-encoded session"), time.Minute))
 
 	newID := env.request(t, id)

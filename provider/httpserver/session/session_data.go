@@ -15,6 +15,10 @@ type SessionData struct {
 	LastAccessed time.Time
 	Created      time.Time
 	ID           string
+
+	// raw is the stored form this session was loaded from or last saved as; Store.Update compares with it to
+	// save only what changed since
+	raw []byte
 }
 
 // Set stores a value in the session
