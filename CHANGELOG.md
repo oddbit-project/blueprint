@@ -48,6 +48,9 @@ together with `provider/httpserver` should require httpserver v0.12.0 itself.
   set the dialect with the new `Grid.WithDialect`.
 - **github.com/doug-martin/goqu/v9**: upgraded from v9.19.0 to v9.27.1, which renders nested datasets with
   the dialect of the enclosing query. The provider modules that list goqu get the same version.
+- **github.com/grpc-ecosystem/grpc-gateway/v2**: upgraded from v2.27.3 to v2.29.0, fixing CVE-2026-37236 (access
+  control bypass via the X-HTTP-Method-Override header; rated CRITICAL). It is an indirect dependency, used by
+  the etcd client only for its API definitions. `provider/etcd` gets it with its next release.
 - **github.com/klauspost/compress**: upgraded from v1.18.7 to v1.20.2, fixing CVE-2026-116591 (panic on
   two-block frames). It is an indirect dependency.
 - **github.com/andybalholm/brotli**: upgraded from v1.2.0 to v1.2.7, fixing CVE-2026-111497 (excessive
