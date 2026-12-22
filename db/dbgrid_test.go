@@ -6,6 +6,8 @@ package db
 import (
 	"github.com/doug-martin/goqu/v9"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"strings"
 	"testing"
 )
 
@@ -665,4 +667,43 @@ func TestGrid_SpecCacheDistinguishesSameNamedTypes(t *testing.T) {
 	assert.Contains(t, grid1.spec.aliasField, "id")
 	assert.Contains(t, grid2.spec.aliasField, "email")
 	assert.NotContains(t, grid2.spec.aliasField, "id")
+}
+
+func TestIssue162_GridMaxLimit(t *testing.T) {
+	newGrid := func() *Grid {
+		grid, err := NewGrid("test_table", &TestGridRecord{})
+		require.NoError(t, err)
+		return grid
+	}
+
+	tests := []struct {
+		name  string
+		grid  *Grid
+		args  GridQuery
+		limit string // empty: no limit
+	}{
+		{"default cap when omitted", newGrid(), GridQuery{}, "LIMIT 1000"},
+		{"default cap when larger", newGrid(), GridQuery{Limit: 5000}, "LIMIT 1000"},
+		{"limit below the cap", newGrid(), GridQuery{Limit: 10}, "LIMIT 10"},
+		{"cap applies with offset", newGrid(), GridQuery{Offset: 20}, "LIMIT 1000 OFFSET 20"},
+		{"custom cap when omitted", newGrid().WithMaxLimit(50), GridQuery{}, "LIMIT 50"},
+		{"custom cap when larger", newGrid().WithMaxLimit(50), GridQuery{Limit: 51}, "LIMIT 50"},
+		{"no cap when omitted", newGrid().WithMaxLimit(0), GridQuery{}, ""},
+		{"no cap with limit", newGrid().WithMaxLimit(0), GridQuery{Limit: 5000}, "LIMIT 5000"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			requested := tt.args.Limit
+			qry, err := tt.grid.Build(nil, &tt.args)
+			require.NoError(t, err)
+			sql, _, err := qry.ToSQL()
+			require.NoError(t, err)
+			if tt.limit == "" {
+				assert.NotContains(t, sql, "LIMIT")
+			} else {
+				assert.True(t, strings.HasSuffix(sql, tt.limit), sql)
+			}
+			assert.Equal(t, requested, tt.args.Limit, "the query must not be modified")
+		})
+	}
 }

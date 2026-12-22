@@ -19,6 +19,9 @@ const (
 	SearchAny   = 3
 
 	DefaultPageSize = 100
+
+	// DefaultMaxLimit is the row cap a new Grid applies to GridQuery.Limit (see Grid.WithMaxLimit)
+	DefaultMaxLimit = 1000
 )
 
 type GridFilterFunc func(lookupValue any) (any, error)
@@ -28,6 +31,7 @@ type Grid struct {
 	dialect    goqu.DialectWrapper // used by Build when no base query is given
 	spec       *fieldSpec
 	filterFunc map[string]GridFilterFunc // filtering functions to translate GridQuery filter values to db values, eg: field:yes -> field:true
+	maxLimit   uint                      // row cap; 0 means no cap
 }
 
 type GridQuery struct {
@@ -102,12 +106,20 @@ func NewGrid(tableName string, record any) (*Grid, error) {
 		dialect:    goqu.Dialect("default"),
 		spec:       spec,
 		filterFunc: make(map[string]GridFilterFunc),
+		maxLimit:   DefaultMaxLimit,
 	}, nil
 }
 
 // WithDialect sets the dialect used by Build when no base query is given
 func (grid *Grid) WithDialect(dialect goqu.DialectWrapper) *Grid {
 	grid.dialect = dialect
+	return grid
+}
+
+// WithMaxLimit caps GridQuery.Limit: Limit == 0 or Limit > n is treated as Limit == n
+// A new Grid uses DefaultMaxLimit; n == 0 removes the cap, so Limit == 0 returns every row
+func (grid *Grid) WithMaxLimit(n uint) *Grid {
+	grid.maxLimit = n
 	return grid
 }
 
@@ -305,9 +317,13 @@ func (grid *Grid) Build(qry *goqu.SelectDataset, args *GridQuery) (*goqu.SelectD
 	}
 
 	//offset & limit
-	if args.Limit > 0 {
+	limit := args.Limit
+	if grid.maxLimit > 0 && (limit == 0 || limit > grid.maxLimit) {
+		limit = grid.maxLimit
+	}
+	if limit > 0 {
 		// offset 0 only makes sense if limit is set
-		qry = qry.Offset(args.Offset).Limit(args.Limit)
+		qry = qry.Offset(args.Offset).Limit(limit)
 	} else if args.Offset > 0 {
 		qry = qry.Offset(args.Offset)
 	}

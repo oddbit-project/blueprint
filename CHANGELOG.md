@@ -17,6 +17,13 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+### Breaking changes
+
+- `db`: a `Grid` returns at most 1000 rows (`db.DefaultMaxLimit`), also through `Repository.QueryGrid`. Before, a query
+  without `Limit` returned the whole table, and any `Limit` was accepted (#162). The new `Grid.WithMaxLimit` changes the
+  cap, and `WithMaxLimit(0)` removes it: exports and other code that reads all rows through a grid must build the query
+  with such a grid.
+
 ## [v0.20.0] - 2026-12-22
 
 ### Module versions
