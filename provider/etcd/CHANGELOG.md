@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.13.0] - 2026-12-22
+
+Requires Blueprint core v0.19.0.
+
+### Security
+
+- **github.com/grpc-ecosystem/grpc-gateway/v2**: upgraded from v2.27.3 to v2.29.0, fixing CVE-2026-37236 (access
+  control bypass via the X-HTTP-Method-Override header; rated CRITICAL). It is an indirect dependency, used only for
+  the API definitions of the etcd client.
+
 ### Breaking changes
 
 - Requires Go 1.27.5 (was 1.26.5), whose standard library fixes CVE-2026-97044, CVE-2026-97047,

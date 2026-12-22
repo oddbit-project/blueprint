@@ -17,6 +17,33 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 
 ## [Unreleased]
 
+## [v0.19.0] - 2026-12-22
+
+### Module versions
+
+A security release. Released together with core v0.19.0; each requires core v0.19.0, except htpasswd, which does not
+use core, and jwtprovider, which requires v0.11.0 or later:
+
+- `provider/httpserver` v0.13.0: concurrent requests no longer undo a logout, session cookies cannot name other keys,
+  HMAC signatures can cover the method, path and query, and nested validation is complete. **Update HMAC clients to
+  `SignRequest256`, then set `auth.WithRequireSignedRequest()`**: signatures of the old scheme are valid on any route
+  and are accepted until then.
+- `provider/franz` v0.13.0: `oauth` sent the client secret to the broker. It now uses the client credentials grant and
+  requires TLS and a client ID. **Rotate the client secret if you used it.**
+- `provider/htpasswd` v0.11.0: unsupported hashes are no longer compared as plaintext, and passwords are limited to
+  1024 bytes. **Plaintext passwords that start with `$`, `{`, `*` or `!` stop working.**
+- `provider/jwtprovider` v0.12.0: `RevokeAllUserTokens` covers untracked tokens, and custom revocation backends are
+  used for tracking and session limits.
+- `provider/nats` v0.12.0: credentials in the server URL are kept out of logs and errors.
+- `provider/hmacprovider` v0.12.0: adds `SignRequest256` and `VerifyRequest256`.
+- `provider/clickhouse` v0.14.0: identifiers in update statements are escaped.
+- `provider/redis` v0.13.0: adds `Client.CompareAndSwap`, which the session store uses. The Redis user needs
+  permission for `EVAL` and `EVALSHA`.
+- `provider/etcd` v0.13.0: grpc-gateway v2.29.0 (CVE-2026-37236).
+- `provider/prometheus` v0.12.0: requires httpserver v0.13.0.
+
+The other providers are not released and work with core v0.19.0 at their current versions.
+
 ### Security
 
 - **db/qb**: identifiers are escaped. A quote in a field, table or schema name, for example a map key passed to

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.13.0] - 2026-12-22
+
+Requires Blueprint core v0.19.0 (uses `kv.AtomicSwapper`), `provider/hmacprovider` v0.12.0 (uses
+`SignRequest256`), `provider/htpasswd` v0.11.0 and `provider/jwtprovider` v0.12.0, which carry security fixes.
+
 ### Security
 
 - HMAC authentication can cover the method, path and query. A signature captured in transit was valid for any route.

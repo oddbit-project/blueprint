@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v0.13.0] - 2026-12-22
+
+Requires Blueprint core v0.19.0.
+
 ### Security
 
 - `authType` `oauth` gets an access token from `oauthTokenUrl` with the client credentials grant. It used to send the

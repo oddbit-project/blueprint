@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.12.0] - 2026-12-22
+
+Requires Blueprint core v0.11.0 or later.
+
 ### Security
 
 - `RevokeAllUserTokens` revokes every token issued to the user until now. It covered only tracked tokens, and did
