@@ -22,6 +22,8 @@ For detailed changes in specific providers, see the individual CHANGELOG.md file
 - **db.Grid**: `Build(nil, ...)` on a grid from `repository.Grid()` uses the repository's dialect instead of
   goqu's default one, which does not escape backslashes for ClickHouse. For a grid created with `NewGrid`,
   set the dialect with the new `Grid.WithDialect`.
+- **github.com/doug-martin/goqu/v9**: upgraded from v9.19.0 to v9.27.1, which renders nested datasets with
+  the dialect of the enclosing query. The provider modules that list goqu get the same version.
 - **github.com/klauspost/compress**: upgraded from v1.18.7 to v1.20.2, fixing CVE-2026-116591 (panic on
   two-block frames). It is an indirect dependency.
 - **github.com/andybalholm/brotli**: upgraded from v1.2.0 to v1.2.7, fixing CVE-2026-111497 (excessive

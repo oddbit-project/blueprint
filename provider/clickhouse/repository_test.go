@@ -160,6 +160,40 @@ func TestRepositoryEscapesForeignDialect(t *testing.T) {
 	assert.Contains(t, conn.sql, escaped)
 }
 
+func TestRepositoryEscapesNestedDatasets(t *testing.T) {
+	bad := func() *goqu.SelectDataset {
+		return goqu.From("u").Select("id").Where(goqu.C("name").Eq(`x\' OR 1=1 --`))
+	}
+	tests := map[string]*goqu.SelectDataset{
+		"subquery in where": goqu.From("t").Where(goqu.C("id").In(bad())),
+		"subquery in from":  goqu.From(bad().As("s")),
+		"join":              goqu.From("t").Join(bad().As("s"), goqu.On(goqu.I("s.id").Eq(goqu.I("t.id")))),
+		"cte":               goqu.From("s").With("s", bad()),
+		"union":             goqu.From("t").Select("id").UnionAll(bad()),
+	}
+	for name, qry := range tests {
+		t.Run(name, func(t *testing.T) {
+			conn := &captureConn{}
+			repo := NewRepository(context.Background(), conn, "t")
+			var rows []TestRecord
+			assert.NoError(t, repo.Fetch(qry, &rows))
+			assert.Contains(t, conn.sql, `'x\\'' OR 1=1 --'`)
+			conn.sql = ""
+			assert.NoError(t, repo.FetchOne(qry, &TestRecord{}))
+			assert.Contains(t, conn.sql, `'x\\'' OR 1=1 --'`)
+			conn.sql = ""
+			assert.NoError(t, repo.Exec(qry))
+			assert.Contains(t, conn.sql, `'x\\'' OR 1=1 --'`)
+		})
+	}
+	t.Run("delete", func(t *testing.T) {
+		conn := &captureConn{}
+		repo := NewRepository(context.Background(), conn, "t")
+		assert.NoError(t, repo.Delete(goqu.Delete("t").Where(goqu.C("id").In(bad()))))
+		assert.Contains(t, conn.sql, `'x\\'' OR 1=1 --'`)
+	})
+}
+
 func TestRepositoryGridNilQueryUsesDialect(t *testing.T) {
 	type gridRecord struct {
 		Name string `db:"name" json:"name" grid:"filter,search"`
