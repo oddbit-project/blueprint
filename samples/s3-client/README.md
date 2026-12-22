@@ -42,9 +42,13 @@ docker-compose ps
 docker-compose logs -f minio
 ```
 
+Set `MINIO_ROOT_PASSWORD` before starting it to use a password other than `minioadmin`, and pass the same one to the CLI
+with `--secret-key`. If you started an earlier version of this stack, `demo-bucket` is still public: remove the volume
+with `docker-compose down -v`, or run `mc anonymous set none` on the bucket.
+
 #### Option B: Using Docker directly
 ```bash
-docker run -p 9000:9000 -p 9001:9001 --name minio \
+docker run -p 127.0.0.1:9000:9000 -p 127.0.0.1:9001:9001 --name minio \
   -e MINIO_ROOT_USER=minioadmin \
   -e MINIO_ROOT_PASSWORD=minioadmin \
   ghcr.io/blackshieldpt/minio:0.20260717.120751 server /data --console-address :9001
