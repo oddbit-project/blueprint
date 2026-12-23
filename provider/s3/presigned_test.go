@@ -48,3 +48,10 @@ func TestPresignPutObjectHeadersInvalidTags(t *testing.T) {
 	assert.ErrorIs(t, err, ErrInvalidPresignOptions)
 	assert.ErrorIs(t, err, ErrInvalidTags)
 }
+
+func TestPresignPutObjectHeadersInvalidMetadata(t *testing.T) {
+	bucket, _ := newRecordingBucket(t)
+	_, _, err := bucket.PresignPutObjectHeaders(context.Background(), "key", time.Minute, ObjectOptions{Metadata: map[string]string{"x-amz-acl": "public-read"}})
+	assert.ErrorIs(t, err, ErrInvalidPresignOptions)
+	assert.ErrorIs(t, err, ErrInvalidMetadata)
+}

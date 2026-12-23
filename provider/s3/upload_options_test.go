@@ -101,6 +101,26 @@ func TestUploadAndCopyOptions(t *testing.T) {
 				assert.Empty(t, requests(), "nothing must be written")
 			}
 
+			reserved := []string{
+				"x-amz-acl", "X-Amz-Grant-Read", "Content-Type", "x-amz-storage-class", "X-Amz-Server-Side-Encryption",
+				"x-amz-object-lock-mode", "x-amz-website-redirect-location", "x-amz-checksum-crc32", "x-minio-a",
+			}
+			if name == "copy" {
+				reserved = append(reserved, "x-amz-meta-x-amz-acl", "X-AMZ-META-Content-Type") // minio-go removes the prefix
+			}
+			for _, metadata := range reserved {
+				bucket, requests := newRecordingBucket(t)
+				err := run(bucket, ObjectOptions{Metadata: map[string]string{metadata: "a"}})
+				assert.ErrorIs(t, err, ErrInvalidMetadata, metadata)
+				assert.Empty(t, requests(), "nothing must be written: %s", metadata)
+			}
+			for _, metadata := range []string{"owner", "x-amz-meta-owner", "X-Amz-Meta-Owner"} {
+				bucket, requests := newRecordingBucket(t)
+				require.NoError(t, run(bucket, ObjectOptions{ContentType: "text/plain", Metadata: map[string]string{metadata: "a"}}))
+				assert.Equal(t, "a", requests()[0].Header.Get("X-Amz-Meta-Owner"), metadata)
+				assert.Equal(t, "text/plain", requests()[0].Header.Get("Content-Type"))
+			}
+
 			bucket, requests := newRecordingBucket(t)
 			require.NoError(t, run(bucket, ObjectOptions{Tags: map[string]string{"k": "v"}}))
 			assert.Equal(t, "k=v", requests()[0].Header.Get("X-Amz-Tagging"))

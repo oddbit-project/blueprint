@@ -66,6 +66,9 @@ const (
 	ErrEmptyCopyResult     = utils.Error("copy returned no result")
 	// ErrInvalidTags is returned by uploads and copies for invalid tags
 	ErrInvalidTags = utils.Error("invalid object tags")
+
+	// ErrInvalidMetadata is returned by uploads and copies for metadata names that would be sent as other headers
+	ErrInvalidMetadata = utils.Error("invalid object metadata name")
 	// ErrPresignOptions is returned by PresignPutObject if options are given, as it cannot return the headers they need
 	ErrPresignOptions = utils.Error("PresignPutObject does not support options, use PresignPutObjectHeaders")
 	// ErrInvalidPresignOptions is returned by PresignPutObjectHeaders for options that cannot be signed
