@@ -22,8 +22,11 @@ import (
 
 const (
 	ServerPort = ":8080"
-	HMACKeyId  = "client1"
-	HMACSecret = "python-client-demo-secret"
+
+	// RequestTimeout limits the time to read a request and to write its response
+	RequestTimeout = 30 * time.Second
+	HMACKeyId      = "client1"
+	HMACSecret     = "python-client-demo-secret"
 )
 
 func main() {
@@ -89,7 +92,7 @@ func createHMACProvider(logger *log.Logger) (*hmacprovider.HMACProvider, error) 
 	provider := hmacprovider.NewHmacProvider(keyProvider)
 
 	logger.Info("HMAC provider initialized", log.KV{
-		"secret_preview": HMACSecret[:8] + "...",
+		"key_id": HMACKeyId,
 	})
 
 	return provider, nil
@@ -118,8 +121,11 @@ func createServer(hmacProvider *hmacprovider.HMACProvider, logger *log.Logger) (
 
 	// Create server
 	server := &http.Server{
-		Addr:    ServerPort,
-		Handler: router,
+		Addr:         ServerPort,
+		Handler:      router,
+		ReadTimeout:  RequestTimeout,
+		WriteTimeout: RequestTimeout,
+		IdleTimeout:  60 * time.Second,
 	}
 
 	return server, nil
@@ -183,7 +189,6 @@ func infoHandler(c *gin.Context) {
 		"service":        "HMAC Python Client Demo Server",
 		"description":    "Go server for testing Python HMAC client compatibility",
 		"authentication": "HMAC-SHA256 with nonce and timestamp",
-		"secret_preview": HMACSecret[:8] + "...",
 		"endpoints": gin.H{
 			"public": []string{
 				"GET /api/public/health",

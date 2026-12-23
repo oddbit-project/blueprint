@@ -30,12 +30,11 @@ def main():
     client = HMACClient(server_url, key_id, secret_key)
     print(f"   Client created for: {server_url}")
     print(f"   Key id: {key_id}\n")
-    print(f"   Secret key: {secret_key[:8]}...\n")
     
     try:
         # Example 1: Test public endpoint (no authentication)
         print("2. Testing public endpoint (no authentication required)...")
-        response = client.session.get(f"{server_url}/api/public/health")
+        response = client.session.get(f"{server_url}/api/public/health", timeout=5)
         if response.status_code == 200:
             health_data = response.json()
             print(f"   ✓ Health check successful: {health_data['status']}")
