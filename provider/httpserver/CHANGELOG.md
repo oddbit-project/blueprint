@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.15.0] - 2026-12-23
+
+A security release. Works with the same versions of core, hmacprovider, htpasswd and jwtprovider as v0.14.0. Read
+[UPGRADING.md](../../UPGRADING.md) first.
+
+### Security
+
+- The temporary files of multipart uploads are deleted when the request ends. Before, they stayed on disk, also when
+  `CSRFProtection` rejected the request, so a client without an account could fill the disk. Delete the files that
+  earlier versions left in the temporary directory (`multipart-*`).
+- Requests without a session cookie can no longer fill the memory with sessions. The store keeps up to 10,000
+  sessions without values, and up to `MaxAnonymousSessions` (100,000 by default) with values but no identity, and deletes
+  the least recently used ones when there are more.
+  Sessions with an identity (`SetIdentity`) are not limited.
+- A stored session no longer keeps the whole `Cookie` header of a request in memory.
+- `RateLimitMiddleware` and `ClientRateLimiter.GetLimiter` use one limit for all the IPv6 addresses of a /64 network.
+  Before, an IPv6 client could get a new limit by changing its address.
+
+### Added
+
+- `MaxAnonymousSessions` in the session `Config`.
+- `request.RemoveMultipartFiles`, for gin routers that do not use `NewServer` or `NewRouter`.
+
+### Breaking changes
+
+- Code that opens an uploaded file after the handler has returned, such as a goroutine started by the handler, now fails
+  for uploads over 32 MB (the default). Uploads that the handler reads, saves with `SaveUploadedFile` or sends elsewhere
+  before it returns work as before. See [UPGRADING.md](../../UPGRADING.md).
+- An application that identifies users with its own session values, and not with `SetIdentity`, can lose the least
+  recently used sessions when there are more than `MaxAnonymousSessions`. Use `SetIdentity`, or set a higher limit.
+
 ## [v0.14.0] - 2026-12-22
 
 Requires Blueprint core v0.20.0, `provider/htpasswd` v0.12.0 and `provider/jwtprovider` v0.13.0, which carry security

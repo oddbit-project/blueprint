@@ -32,6 +32,9 @@ const (
 	// DefaultCleanupInterval sets how often the session cleanup runs
 	DefaultCleanupInterval = 300 // 5 min
 
+	// DefaultMaxAnonymousSessions is the default limit of stored sessions that hold values but no identity
+	DefaultMaxAnonymousSessions = 100000
+
 	// ContextSessionKey is the key used to store the session in the gin.Context
 	ContextSessionKey = "session"
 
@@ -59,6 +62,7 @@ type Config struct {
 	Path                   string                         `json:"path"`                   // Path sets the path for the cookie
 	EncryptionKey          secure.DefaultCredentialConfig `json:"encryptionKey"`          // Optional encryption key to encrypt cookie data; if defined, cookie data is encrypted
 	CleanupIntervalSeconds int                            `json:"cleanupIntervalSeconds"` // CleanupIntervalSeconds sets how often the session cleanup runs
+	MaxAnonymousSessions   int                            `json:"maxAnonymousSessions"`   // MaxAnonymousSessions limits the stored sessions that hold values but no identity; 0 uses the default, a negative value sets no limit
 }
 
 func (c *Config) Validate() error {

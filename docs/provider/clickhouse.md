@@ -113,9 +113,16 @@ The client provides a Repository interface that implements the following operati
 - SQL builders (Select, Insert, Update, Delete)
 - Reading operations (FetchOne, Fetch, FetchRecord, FetchByKey, FetchWhere)
 - Query execution (Exec, RawExec)
-- Data modification (Insert, InsertAsync)
+- Data modification (Insert, InsertAsync). InsertAsync does not wait for the insert, so an error found by the server is
+  not returned
 - Record deletion (Delete, DeleteWhere, DeleteByKey)
 - Record counting (Count, CountWhere)
+
+InsertAsync, RawExec, Select and the `Querier` write their arguments into the SQL text. Values that cannot be escaped are
+rejected with `gohan.ErrUnsafeValue`: structs other than `time.Time`, and types that are not strings and implement `error`
+or `fmt.Formatter`. A type that implements `fmt.Stringer`, or `driver.Valuer` returning an accepted value, can be used.
+Methods called directly on `client.Conn` do not have this check: do not pass them maps with untrusted keys, times with
+an untrusted zone name, or structs.
 
 ## Repository Differences between PostgreSQL and ClickHouse
 

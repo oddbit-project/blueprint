@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.13.0] - 2026-12-23
+
 ### Breaking changes
 
 - `Consumer.Subscribe` no longer sends the empty reply when the handler returns an error, so a requester times out

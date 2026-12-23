@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.12.1] - 2026-12-23
+
 ### Security
 
 - The client logs a warning when `authType` `plain` is used without `tlsEnable`, because the credentials are then sent in

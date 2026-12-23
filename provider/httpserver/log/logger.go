@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/oddbit-project/blueprint/log"
+	"github.com/oddbit-project/blueprint/provider/httpserver/request"
 	"time"
 )
 
@@ -24,7 +25,8 @@ func NewHTTPLogger(moduleName string) *log.Logger {
 	return log.New(moduleName)
 }
 
-// HTTPLogMiddleware is a middleware for logging HTTP requests
+// HTTPLogMiddleware is a middleware for logging HTTP requests. It also deletes the temporary files of uploads
+// before it returns, so register it before any middleware that reads the form
 func HTTPLogMiddleware(logger *log.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Get or generate request ID
@@ -56,6 +58,7 @@ func HTTPLogMiddleware(logger *log.Logger) gin.HandlerFunc {
 		// Store logger in context
 		ctx := reqLogger.WithContext(c.Request.Context())
 		c.Request = c.Request.WithContext(ctx)
+		defer request.RemoveMultipartFiles(c)
 
 		// Store trace ID in Gin context for easy access
 		c.Set(ContextTraceID, traceID)

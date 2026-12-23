@@ -9,6 +9,7 @@ import (
 	"github.com/oddbit-project/blueprint/log"
 	"github.com/oddbit-project/blueprint/provider/kv"
 	"net/http"
+	"strings"
 )
 
 // Manager manages sessions and provides middleware for Gin
@@ -80,6 +81,8 @@ func (m *Manager) Middleware() gin.HandlerFunc {
 		// Try to get the session ID from the cookie
 		cookie, err := c.Cookie(m.config.CookieName)
 		if err == nil && cookie != "" {
+			// the ID can become a key of the store, and must not keep the whole Cookie header in memory
+			cookie = strings.Clone(cookie)
 			// Cookie exists, try to get the session
 			session, err = m.store.Get(cookie)
 			switch {

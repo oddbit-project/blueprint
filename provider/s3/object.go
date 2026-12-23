@@ -7,6 +7,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
+	"strings"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/tags"
@@ -286,6 +288,26 @@ func validateTags(t map[string]string) error {
 	return nil
 }
 
+const metadataPrefix = "X-Amz-Meta-"
+
+// isReservedMetadata returns true if minio-go sends a metadata name as a header of its own, such as Content-Type or
+// X-Amz-Acl, instead of storing it as metadata
+func isReservedMetadata(name string) bool {
+	name = http.CanonicalHeaderKey(name)
+	_, sent := (minio.PutObjectOptions{UserMetadata: map[string]string{name: ""}}).Header()[name]
+	return sent && !strings.HasPrefix(name, metadataPrefix)
+}
+
+// validateMetadata returns ErrInvalidMetadata for reserved names
+func validateMetadata(metadata map[string]string) error {
+	for name := range metadata {
+		if isReservedMetadata(name) {
+			return fmt.Errorf("%w: %q", ErrInvalidMetadata, name)
+		}
+	}
+	return nil
+}
+
 // applyMinIOPutOptions applies ObjectOptions to MinIO PutObjectOptions
 func (b *Bucket) applyMinIOPutOptions(opts *minio.PutObjectOptions, objectOpts ObjectOptions) error {
 	if objectOpts.ContentType != "" {
@@ -307,6 +329,9 @@ func (b *Bucket) applyMinIOPutOptions(opts *minio.PutObjectOptions, objectOpts O
 		opts.StorageClass = objectOpts.StorageClass
 	}
 	if len(objectOpts.Metadata) > 0 {
+		if err := validateMetadata(objectOpts.Metadata); err != nil {
+			return err
+		}
 		opts.UserMetadata = objectOpts.Metadata
 	}
 	if len(objectOpts.Tags) > 0 {
@@ -358,6 +383,14 @@ func (b *Bucket) applyMinIOCopyOptions(dst *minio.CopyDestOptions, objectOpts Ob
 	if len(objectOpts.Metadata) > 0 {
 		// Merge metadata
 		for k, v := range objectOpts.Metadata {
+			// minio-go removes the prefix before it looks for reserved names
+			name := k
+			if len(k) >= len(metadataPrefix) && strings.EqualFold(k[:len(metadataPrefix)], metadataPrefix) {
+				name = k[len(metadataPrefix):]
+			}
+			if isReservedMetadata(name) {
+				return fmt.Errorf("%w: %q", ErrInvalidMetadata, k)
+			}
 			dst.UserMetadata[k] = v
 		}
 		dst.ReplaceMetadata = true
