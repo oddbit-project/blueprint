@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.12.0] - 2026-12-23
+
+Requires Blueprint core v0.15.0 or later.
+
+### Security
+
+- **github.com/klauspost/compress**: upgraded from v1.18.6 to v1.20.5, fixing CVE-2026-63209 and CVE-2026-116591 (both
+  rated HIGH). It compresses and decompresses Kafka messages.
+
 ### Breaking changes
 
 - Requires Go 1.27.5 (was 1.26.5), whose standard library fixes CVE-2026-97044, CVE-2026-97047,
