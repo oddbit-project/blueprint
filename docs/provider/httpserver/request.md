@@ -98,7 +98,8 @@ fetch('/api/data', {
 ### Uploaded Files
 
 Large uploads (over 32 MB by default) are stored in temporary files. Servers created with `NewServer` or `NewRouter`
-delete them when the request ends, so copy or open an uploaded file before the handler returns.
+delete them when the request ends. A handler can read an upload, save it with `SaveUploadedFile` or send it elsewhere as
+usual. To process it in the background, save it first: the uploaded file cannot be opened after the handler returns.
 
 `HTTPLogMiddleware` and `CSRFProtection` delete them too, but only for the middleware and handlers that run after them.
 On a gin router that you create yourself, register the cleanup first:
