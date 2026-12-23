@@ -3,9 +3,9 @@
 What to change in an application when it moves to a new version. For the full list of changes, see the changelog of each
 module.
 
-## Unreleased
+## 2026-12-23: security release
 
-### provider/httpserver
+### provider/httpserver v0.15.0
 
 **Uploaded files are deleted when the request ends.** Normal uploads need no change: a handler that reads an upload, saves
 it with `c.SaveUploadedFile` or sends it elsewhere before it returns works as before.
@@ -48,7 +48,7 @@ user in a session value of its own, and can have more than 100,000 sessions, use
 **IPv6 clients share a rate limit per /64 network.** Users of the same IPv6 network, such as an office, now share one limit,
 as they already do with IPv4 behind NAT.
 
-### provider/clickhouse
+### provider/clickhouse v0.15.0
 
 **`InsertAsync` rejects struct values** with `gohan.ErrUnsafeValue`, including `clickhouse.Variant` and `clickhouse.JSON`, and
 types that are not strings and implement `error` or `fmt.Formatter`. Use `Insert` for these records. `RawExec`, `Select` and the
@@ -56,7 +56,7 @@ types that are not strings and implement `error` or `fmt.Formatter`. Use `Insert
 
 **Map keys whose type is a string with an `Error` method** are sent as the string itself, not as the text of `Error`.
 
-### provider/s3
+### provider/s3 v0.15.0
 
 **Uploads and copies reject metadata names that S3 reads as other headers** with `ErrInvalidMetadata`, such as `Content-Type` or
 `x-amz-acl`. If a copy sets `Metadata["Content-Type"]`, use the `ContentType` option. There is no option for ACLs or website

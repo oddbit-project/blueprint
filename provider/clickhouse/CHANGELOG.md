@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.15.0] - 2026-12-23
+
+A security release. Works with the same core version as v0.14.0. Read [UPGRADING.md](../../UPGRADING.md) first.
+
 ### Security
 
 - Map keys are escaped in `InsertAsync`, `RawExec`, `Select`, the `Querier`, and datasets built with `Prepared(true)`.

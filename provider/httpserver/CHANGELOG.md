@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.15.0] - 2026-12-23
+
+A security release. Works with the same versions of core, hmacprovider, htpasswd and jwtprovider as v0.14.0. Read
+[UPGRADING.md](../../UPGRADING.md) first.
+
 ### Security
 
 - The temporary files of multipart uploads are deleted when the request ends. Before, they stayed on disk, also when
