@@ -5,6 +5,16 @@ module.
 
 ## 2026-12-23: security release
 
+| Module | Check your code if |
+|---|---|
+| httpserver v0.15.0 | you open an uploaded file after the handler returns, or store the logged-in user without `SetIdentity` |
+| clickhouse v0.15.0 | you pass structs to `InsertAsync`, `RawExec`, `Select` or the `Querier` |
+| s3 v0.15.0 | you set HTTP or `x-amz-*` headers through `Metadata` |
+| franz v0.14.0 | you use `authType` `oauth` with an `http` token URL |
+| nats v0.13.0 | a requester relies on the empty reply after a handler error |
+| metrics v0.10.0, smtp v0.12.0 | you build with a Go version older than 1.27.5 |
+| kafka v0.12.1, mqtt v0.12.1 | nothing: they only log a warning when a password is sent without TLS |
+
 ### provider/httpserver v0.15.0
 
 **Uploaded files are deleted when the request ends.** Normal uploads need no change: a handler that reads an upload, saves
@@ -41,30 +51,58 @@ the upload after `c.Next()` either.
 Earlier versions left the temporary files on disk. Delete the old `multipart-*` files from the temporary directory of the
 server.
 
-**Anonymous sessions are limited.** Sessions with an identity (`SetIdentity`) are not affected. If the application stores the
-user in a session value of its own, and can have more than 100,000 sessions, use `SetIdentity` or set a higher
-`MaxAnonymousSessions`. Otherwise the least recently used sessions are deleted.
+**Anonymous sessions are limited.** Sessions with an identity (`SetIdentity`) are not affected. A session that holds the user in
+a value of its own counts as anonymous: when there are more than 100,000, the least recently used ones are deleted, and
+their users are logged out. Use the identity instead:
+
+```go
+// before
+sess.Set("user_id", user.ID)
+loggedIn := sess.Has("user_id")
+
+// after
+sess.SetIdentity(user.ID)
+loggedIn := sess.HasIdentity()
+```
+
+Users who are logged in during the upgrade have no identity yet, and must log in again. If you cannot change the code, set a
+higher `MaxAnonymousSessions` in the session `Config`, or a negative value for no limit. A custom `SessionStore` is not
+limited, and must set its own limits.
 
 **IPv6 clients share a rate limit per /64 network.** Users of the same IPv6 network, such as an office, now share one limit,
 as they already do with IPv4 behind NAT.
 
 ### provider/clickhouse v0.15.0
 
-**`InsertAsync` rejects struct values** with `gohan.ErrUnsafeValue`, including `clickhouse.Variant` and `clickhouse.JSON`, and
-types that are not strings and implement `error` or `fmt.Formatter`. Use `Insert` for these records. `RawExec`, `Select` and the
-`Querier` reject them too. `time.Time`, and types that implement `fmt.Stringer` or `driver.Valuer`, still work.
+**`InsertAsync` rejects struct values** with `gohan.ErrUnsafeValue`, such as a struct for a `Tuple` column, `clickhouse.Variant`
+or `clickhouse.JSON`. Before, ClickHouse normally discarded the row without an error, so check whether rows are missing. Use
+`Insert` for these records.
+
+`RawExec`, `Select`, the `Querier` and datasets built with `Prepared(true)` reject structs too. All of them also reject types
+that are not strings and implement `error` or `fmt.Formatter`. `time.Time`, and types that implement `fmt.Stringer` or
+`driver.Valuer`, still work, unless `Value` returns one of the rejected values.
 
 **Map keys whose type is a string with an `Error` method** are sent as the string itself, not as the text of `Error`.
 
 ### provider/s3 v0.15.0
 
-**Uploads and copies reject metadata names that S3 reads as other headers** with `ErrInvalidMetadata`, such as `Content-Type` or
-`x-amz-acl`. If a copy sets `Metadata["Content-Type"]`, use the `ContentType` option. There is no option for ACLs or website
-redirects: use a bucket policy instead of `x-amz-acl` and `x-amz-grant-*`.
+**Uploads and copies reject metadata names that S3 reads as other headers**, with `ErrInvalidMetadata`. Ordinary names, with or
+without the `x-amz-meta-` prefix, work as before. Replace the others:
+
+| Name in `Metadata` | Use instead |
+|---|---|
+| `Content-Type`, `Content-Encoding`, `Content-Disposition`, `Content-Language`, `Cache-Control` | the option with the same name, such as `ContentType` |
+| `x-amz-storage-class` | `StorageClass` |
+| `x-amz-server-side-encryption*` | `ServerSideEncryption` and the other encryption options |
+| `x-amz-object-lock-mode`, `x-amz-object-lock-retain-until-date` | `LockMode` and `RetainUntilDate` |
+| `x-amz-acl`, `x-amz-grant-*` | no option: use a bucket policy |
+| `Expires`, `x-amz-website-redirect-location`, `x-amz-checksum-*` | no option |
+
+Uploads already rejected most of these names. New for uploads are `x-amz-acl` and `x-amz-grant-*`; copies accepted all of them.
 
 ### provider/franz v0.14.0
 
-**`oauthTokenUrl` must use `https`.** An `http` URL fails with `ErrOAuthInsecureTokenURL`, and redirects to one are refused. If you
+**`oauthTokenUrl` must use `https`** when `authType` is `oauth`. An `http` URL fails with `ErrOAuthInsecureTokenURL`, and redirects to one are refused. If you
 used an `http` URL, change it and rotate the client secret, which was sent in plaintext.
 
 ### provider/nats v0.13.0
@@ -74,4 +112,4 @@ reply for a success. To report a failure at once, publish a reply in the handler
 
 ### provider/metrics v0.10.0 and provider/smtp v0.12.0
 
-Both require Go 1.27.5.
+Both require Go 1.27.5, whose standard library has security fixes. The earlier versions required Go 1.26.5.
