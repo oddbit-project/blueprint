@@ -286,11 +286,20 @@ func NewOptimizedService() *OptimizedService {
 
 ### Caching Strategies
 
+Use this middleware only on public routes whose response is the same for every client. The cache key contains only the
+path and the query, so a cached response is served to anyone who requests the same URL. Do not combine it with the
+session middleware, which sets a cookie on every first visit: responses that set a cookie are not cached.
+
 ```go
+// Register on public routes only:
+//   public := server.Group("/public")
+//   public.Use(cacheMiddleware(redisClient))
 func cacheMiddleware(cache *redis.Client) gin.HandlerFunc {
     return func(c *gin.Context) {
-        // Only cache GET requests
-        if c.Request.Method != "GET" {
+        // Only cache GET requests without credentials: other responses may be private.
+        // If your authentication uses other headers or client certificates, check them here too
+        if c.Request.Method != "GET" || c.GetHeader("Authorization") != "" ||
+            c.GetHeader("Cookie") != "" || c.GetHeader("X-API-Key") != "" {
             c.Next()
             return
         }
@@ -301,6 +310,7 @@ func cacheMiddleware(cache *redis.Client) gin.HandlerFunc {
         if cached, err := cache.Get(ctx, cacheKey).Result(); err == nil {
             c.Header("X-Cache", "HIT")
             c.Data(200, "application/json", []byte(cached))
+            c.Abort() // without it, the remaining handlers also run and write a second response
             return
         }
         
@@ -309,8 +319,8 @@ func cacheMiddleware(cache *redis.Client) gin.HandlerFunc {
         c.Writer = w
         c.Next()
         
-        // Cache successful responses
-        if w.status == 200 && len(w.body) > 0 {
+        // Cache successful responses, except those that start a session for this client
+        if w.status == 200 && len(w.body) > 0 && w.Header().Get("Set-Cookie") == "" {
             cache.Set(ctx, cacheKey, w.body, 5*time.Minute)
         }
     }
