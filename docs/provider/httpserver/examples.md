@@ -91,17 +91,29 @@ func setupRESTAPIRoutes(server *httpserver.Server) {
     api := server.Group("/api/v1")
     api.Use(auth.AuthMiddleware(jwtAuth))
     {
-        // User endpoints
-        api.GET("/users", listUsersHandler)
-        api.GET("/users/:id", getUserHandler)
-        api.POST("/users", createUserHandler)
-        api.PUT("/users/:id", updateUserHandler)
-        api.DELETE("/users/:id", deleteUserHandler)
+        // User management: a valid token is not enough, the caller must be an administrator
+        users := api.Group("/users")
+        users.Use(requireAdmin)
+        users.GET("", listUsersHandler)
+        users.GET("/:id", getUserHandler)
+        users.POST("", createUserHandler)
+        users.PUT("/:id", updateUserHandler)
+        users.DELETE("/:id", deleteUserHandler)
         
-        // Profile endpoints
+        // Profile endpoints: every user can read and update their own account
         api.GET("/profile", getProfileHandler)
         api.PUT("/profile", updateProfileHandler)
     }
+}
+
+// requireAdmin rejects callers whose token does not have the admin role; it runs after AuthMiddleware
+func requireAdmin(c *gin.Context) {
+    claims, ok := auth.GetJWTClaims(c)
+    if !ok || claims.Data["role"] != "admin" {
+        response.Http403(c)
+        return
+    }
+    c.Next()
 }
 
 func setupJWTProvider() jwtprovider.JWTParser {
@@ -269,7 +281,8 @@ func getProfileHandler(c *gin.Context) {
 }
 
 func updateProfileHandler(c *gin.Context) {
-    // Implementation similar to updateUserHandler but using JWT claims for user ID
+    // Implementation similar to updateUserHandler but using JWT claims for user ID.
+    // Accept only the fields users may change themselves, never their role
     // ... implementation here
 }
 
@@ -285,7 +298,8 @@ func authenticateUser(email, password string) (*User, error) {
 }
 
 func generateJWTToken(user *User) (string, error) {
-    // Implement JWT token generation
+    // Implement JWT token generation: use the user ID as subject, and add the role stored for the user
+    // as data["role"], which requireAdmin checks
     return "jwt-token-here", nil
 }
 

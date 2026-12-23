@@ -695,20 +695,22 @@ func verifyWebhook(provider *hmacprovider.HMACProvider, r *http.Request) error {
 	timestamp := r.Header.Get("X-Webhook-Timestamp")
 	nonce := r.Header.Get("X-Webhook-Id")
     
-    // Read body
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-        return fmt.Errorf("failed to read body: %w", err)
-    }
-	r.Body = io.NopCloser(bytes.NewReader(body))
-    
-    // Verify signature
+    // Verify signature. The provider reads the body only after checking the key ID, timestamp and hash format,
+    // up to its maximum input size (32 MB by default, see WithMaxInputSize); keep a copy of what it reads
+	var buf bytes.Buffer
+	body := r.Body
 	keyId, valid, err := provider.Verify256(
-        bytes.NewReader(body), 
+        io.TeeReader(body, &buf), 
         hash, 
         timestamp, 
         nonce,
     )
+    
+    // Restore the body, also when verification fails. Do not use it unless this function returns nil
+	r.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(&buf, body), body}
     
 	if err != nil {
         return fmt.Errorf("verification error: %w", err)
