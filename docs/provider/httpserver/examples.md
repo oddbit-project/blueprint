@@ -434,7 +434,7 @@ func setupWebAppRoutes(server *httpserver.Server, sessionManager *session.Manage
 // Page handlers
 func homeHandler(c *gin.Context) {
     sess := session.Get(c)
-    isLoggedIn := sess.Has("user_id")
+    isLoggedIn := sess.HasIdentity()
     userName, _ := sess.GetString("user_name")
     
     c.HTML(http.StatusOK, "home.html", gin.H{
@@ -449,7 +449,7 @@ func homeHandler(c *gin.Context) {
 
 func loginFormHandler(c *gin.Context) {
     sess := session.Get(c)
-    if sess.Has("user_id") {
+    if sess.HasIdentity() {
         c.Redirect(http.StatusFound, "/dashboard")
         return
     }
@@ -484,7 +484,7 @@ func loginPostHandler(sessionManager *session.Manager) gin.HandlerFunc {
     
         // Create session
         sess := session.Get(c)
-        sess.Set("user_id", user.ID)
+        sess.SetIdentity(user.ID)
         sess.Set("user_name", user.Name)
         sess.Set("user_email", user.Email)
     
@@ -582,7 +582,8 @@ func updateProfileHandler(c *gin.Context) {
     }
     
     sess := session.Get(c)
-    userID := sess.GetInt("user_id")
+    identity, _ := sess.GetIdentity()
+    userID := identity.(int)
     
     // Update user profile (implement your logic)
     err := updateWebUserProfile(userID, profileForm.Name, profileForm.Email)
@@ -604,7 +605,7 @@ func updateProfileHandler(c *gin.Context) {
 func authRequiredMiddleware() gin.HandlerFunc {
     return func(c *gin.Context) {
         sess := session.Get(c)
-        if !sess.Has("user_id") {
+        if !sess.HasIdentity() {
             setFlashMessage(c, "error", "Please log in to access this page")
             c.Redirect(http.StatusFound, "/login")
             c.Abort()
