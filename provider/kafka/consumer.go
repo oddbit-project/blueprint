@@ -260,6 +260,7 @@ func NewConsumer(cfg *ConsumerConfig, logger *log.Logger) (*Consumer, error) {
 		// add kafka context
 		ConsumerLogger(logger, cfg.Topic, cfg.Group)
 	}
+	warnPlaintextPassword(logger, cfg.AuthType, cfg.TLSEnable)
 
 	return &Consumer{
 		config:  cfgReader,

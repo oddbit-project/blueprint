@@ -132,6 +132,9 @@ With `tlsEnable`, `tlsCert` and `tlsKey` must be set together, and a key passwor
 otherwise `Validate()` fails with `tls.ErrTLSIncompleteKeyPair`, instead of connecting without the
 client certificate (#115).
 
+With `plain` authentication and no `TLSEnable`, the client sends the credentials in plaintext, and logs a warning when it
+is created (#174).
+
 ### Synchronous Production
 
 ```go

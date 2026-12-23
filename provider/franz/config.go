@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/oddbit-project/blueprint/crypt/secure"
+	"github.com/oddbit-project/blueprint/log"
 	tlsProvider "github.com/oddbit-project/blueprint/provider/tls"
 	"github.com/oddbit-project/blueprint/types/duration"
 	"github.com/twmb/franz-go/pkg/kgo"
@@ -125,6 +126,13 @@ func (c *BaseConfig) Validate() error {
 		}
 	}
 	return nil
+}
+
+// warnPlaintextPassword logs a warning if the password is sent to the brokers without encryption
+func (c *BaseConfig) warnPlaintextPassword(logger *log.Logger) {
+	if c.AuthType == AuthTypePlain && !c.TLSEnable {
+		logger.Warn("SASL plain without tlsEnable: the credentials are sent in plaintext")
+	}
 }
 
 // DefaultBaseConfig returns base config with sensible defaults

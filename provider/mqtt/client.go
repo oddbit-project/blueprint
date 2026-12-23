@@ -9,6 +9,7 @@ import (
 	paho "github.com/eclipse/paho.mqtt.golang"
 	"github.com/oddbit-project/blueprint/crypt/secure"
 	"github.com/oddbit-project/blueprint/generator"
+	"github.com/oddbit-project/blueprint/log"
 	tlsProvider "github.com/oddbit-project/blueprint/provider/tls"
 	"github.com/oddbit-project/blueprint/utils"
 	"time"
@@ -220,6 +221,11 @@ func clientOptions(cfg *Config) (*paho.ClientOptions, error) {
 		opts.AddBroker(brokerURI)
 	}
 
+	// TLSEnable has already changed the protocol to ssl
+	if cfg.Protocol == "tcp" && sendsPassword(opts) {
+		log.New("mqtt").Warn("protocol tcp without tlsEnable: the password is sent in plaintext")
+	}
+
 	// custom handlers
 	if cfg.DefaultPublishHandler != nil {
 		opts.DefaultPublishHandler = cfg.DefaultPublishHandler
@@ -238,6 +244,24 @@ func clientOptions(cfg *Config) (*paho.ClientOptions, error) {
 	}
 
 	return opts, nil
+}
+
+// sendsPassword reports whether a password is sent to any broker: credentials in the address of a broker replace the
+// configured ones, and a password without a username is not sent
+func sendsPassword(opts *paho.ClientOptions) bool {
+	for _, server := range opts.Servers {
+		username, password := opts.Username, opts.Password
+		if server.User != nil {
+			username = server.User.Username()
+			if p, ok := server.User.Password(); ok {
+				password = p
+			}
+		}
+		if username != "" && password != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *Client) CustomSettings() error {

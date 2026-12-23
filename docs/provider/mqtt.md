@@ -38,6 +38,8 @@ With `tlsEnable`, `tlsCert` and `tlsKey` must be set together, and a key passwor
 otherwise `Validate()` fails with `tls.ErrTLSIncompleteKeyPair`, instead of connecting without the
 client certificate (#115).
 
+With protocol `tcp` and no `tlsEnable`, a password is sent in plaintext, and `NewClient` logs a warning (#174).
+
 # Using the MQTT client
 
 ```go

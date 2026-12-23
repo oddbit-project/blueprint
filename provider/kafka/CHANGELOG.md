@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+
+- The client logs a warning when `authType` `plain` is used without `tlsEnable`, because the credentials are then sent in
+  plaintext (#174).
+
 ### Documentation
 
 - The default of `isolationLevel` was documented as `committed`; it is `uncommitted`. Set `committed` explicitly if you

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+
+- The client logs a warning when `authType` `plain` is used without `tlsEnable`, because the credentials are then sent in
+  plaintext (#174).
+
 ### Breaking changes
 
 - `authType` `oauth` requires an `https` `oauthTokenUrl`, and refuses redirects to an `http` URL, because the client secret
