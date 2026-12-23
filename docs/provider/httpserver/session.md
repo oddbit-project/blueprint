@@ -235,6 +235,9 @@ type Config struct {
     IdleTimeoutSeconds     int    `json:"idleTimeoutSeconds"`     // Idle timeout (default: 900)
     CleanupIntervalSeconds int    `json:"cleanupIntervalSeconds"` // Cleanup frequency (default: 300)
     
+    // Sessions with values but no identity (0: default of 100000, negative: no limit)
+    MaxAnonymousSessions   int    `json:"maxAnonymousSessions"`
+    
     // Encryption configuration (optional)
     EncryptionKey          secure.DefaultCredentialConfig `json:"encryptionKey"`
 }
@@ -251,8 +254,28 @@ const (
     DefaultHttpOnly           = true  // No JS access
     DefaultSameSite           = http.SameSiteStrictMode
     DefaultCleanupInterval    = 300   // 5 minutes
+    DefaultMaxAnonymousSessions = 100000 // sessions with values but no identity
 )
 ```
+
+### Session Limits
+
+Every request without a valid session cookie creates a session, so the store limits how many it keeps. When there are too
+many, it deletes the least recently used:
+
+- sessions without values: 10,000. The client gets a new session on its next request;
+- sessions with values but no identity, such as a CSRF token or a shopping cart: `MaxAnonymousSessions`.
+
+Sessions with an identity (`SetIdentity`) are never deleted to make room (with a custom backend, only if it implements
+`kv.AtomicSwapper`). If you store the user in a value of your own
+instead, the session counts as anonymous.
+
+Each `Store` counts the sessions that were last used through it: with a shared backend such as Redis, each instance has its
+own limits, and does not count the sessions stored before it started. Deleting a session takes up to three more calls to the
+backend. A custom `SessionStore` must set its own limits.
+
+During a flood of requests, a login can fail if more sessions than the limit are created after the user opens the form and
+before the login is saved. With `CSRFProtection`, the response is then 403. The user must reload the form and log in again.
 
 ### Production Configuration Example
 

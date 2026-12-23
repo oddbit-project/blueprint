@@ -4,6 +4,7 @@
 package session
 
 import (
+	"bytes"
 	"errors"
 	"github.com/oddbit-project/blueprint/crypt/secure"
 	"github.com/oddbit-project/blueprint/log"
@@ -46,6 +47,7 @@ type Store struct {
 	logger         *log.Logger
 	crypt          secure.AES256GCM
 	marshaller     Marshaller
+	anonymous      *anonymousSessions
 }
 
 // NewStore creates session store
@@ -89,6 +91,7 @@ func NewStore(config *Config, backend kv.KV, logger *log.Logger) (*Store, error)
 		cleanupMutex: sync.Mutex{},
 		crypt:        enc,
 		marshaller:   NewGobMarshaller(), // by default, use gob marshaller
+		anonymous:    newAnonymousSessions(config.MaxAnonymousSessions),
 	}, nil
 }
 
@@ -105,7 +108,7 @@ func (s *Store) Get(id string) (*SessionData, error) {
 	if !isSessionID(id) {
 		return nil, ErrSessionNotFound
 	}
-	data, err := s.backend.Get(id)
+	data, err := s.load(id)
 	if err != nil {
 		return nil, err
 	}
@@ -147,8 +150,19 @@ func (s *Store) Get(id string) (*SessionData, error) {
 	return session, nil
 }
 
+// load reads a stored session, and returns nil if it does not exist or is being evicted
+func (s *Store) load(id string) ([]byte, error) {
+	data, err := s.backend.Get(id)
+	if err != nil || bytes.Equal(data, evicted) {
+		return nil, err
+	}
+	return data, nil
+}
+
 // Set saves a session, creating it if it does not exist
 // To save a session that was loaded before, use Update
+// The number of stored sessions without an identity is limited: when there are too many, the least recently used is
+// deleted
 func (s *Store) Set(id string, session *SessionData) error {
 	data, expiration, err := s.encode(session)
 	if err != nil {
@@ -160,6 +174,7 @@ func (s *Store) Set(id string, session *SessionData) error {
 		return err
 	}
 	session.raw = data
+	s.limitAnonymous(id, session)
 	return nil
 }
 
@@ -170,6 +185,14 @@ func (s *Store) Set(id string, session *SessionData) error {
 // The operation is atomic if the backend implements kv.AtomicSwapper. With other backends, a change made
 // between the read and the write is lost, and so is a deletion unless they implement kv.AtomicUpdater
 func (s *Store) Update(id string, session *SessionData) error {
+	if err := s.update(id, session); err != nil {
+		return err
+	}
+	s.limitAnonymous(id, session)
+	return nil
+}
+
+func (s *Store) update(id string, session *SessionData) error {
 	if session.raw == nil {
 		return s.replace(id, session)
 	}
@@ -184,7 +207,7 @@ func (s *Store) Update(id string, session *SessionData) error {
 	current := session.raw
 	for attempt := 0; attempt < maxUpdateAttempts; attempt++ {
 		if attempt > 0 || !atomic {
-			if current, err = s.backend.Get(id); err != nil {
+			if current, err = s.load(id); err != nil {
 				return err
 			}
 			if current == nil {
@@ -280,7 +303,7 @@ func (s *Store) consume(id string, session *SessionData) error {
 	current := session.raw
 	for attempt := 0; attempt < maxUpdateAttempts; attempt++ {
 		if attempt > 0 || !atomic {
-			if current, err = s.backend.Get(id); err != nil {
+			if current, err = s.load(id); err != nil {
 				return err
 			}
 			if current == nil {
@@ -410,6 +433,7 @@ func (s *Store) Delete(id string) error {
 	if !isSessionID(id) {
 		return nil
 	}
+	s.anonymous.forget(id)
 	return s.backend.Delete(id)
 }
 

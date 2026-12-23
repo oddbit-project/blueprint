@@ -257,9 +257,14 @@ limiter := security.NewClientRateLimiter(
 // - Tracks per-IP limits (up to DefaultMaxClients, currently 10000)
 // - Uses Gin's ClientIP() which respects trusted proxies. httpserver.NewServer trusts only the proxies in
 //   TrustedProxies (none by default); a plain gin router trusts every peer until SetTrustedProxies is called
+// - Uses one limit for all the IPv6 addresses of a /64 network
 // - Evicts expired and oldest entries when at capacity
 // - Cleans up old limiters periodically
 // - Returns 429 Too Many Requests when exceeded
+//
+// IPv4 clients behind a NAT64 gateway keep separate limits only with the prefixes 64:ff9b::/96 and 64:ff9b:1::/48.
+// A client with a larger IPv6 allocation, or with many addresses, still gets several limits. For login, also limit the
+// attempts per account.
 ```
 
 ## Comprehensive Security Setup
