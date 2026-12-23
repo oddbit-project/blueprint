@@ -26,12 +26,14 @@ type exampleUser struct {
 // file to keep the code exactly what a caller would write, but does not
 // print anything comparable across environments.
 func ExampleNewRepository() {
-	dbPath := filepath.Join(os.TempDir(), "blueprint-dbx-example.db")
-	_ = os.Remove(dbPath)
-	defer func() { _ = os.Remove(dbPath) }()
+	dir, err := os.MkdirTemp("", "blueprint-dbx-example-")
+	if err != nil {
+		panic(err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
 
 	cfg := sqlite.NewClientConfig()
-	cfg.DSN = dbPath
+	cfg.DSN = filepath.Join(dir, "example.db")
 	client, err := sqlite.NewClient(cfg)
 	if err != nil {
 		panic(err)
