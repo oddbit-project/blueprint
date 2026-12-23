@@ -10,6 +10,3 @@ pytest = "*"
 [dev-packages]
 pytest = ">=7.0.0"
 pytest-cov = "*"
-
-[requires]
-python_version = "3.8"
