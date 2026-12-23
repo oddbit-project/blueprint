@@ -57,6 +57,7 @@ func NewProducer(cfg *ProducerConfig, logger *log.Logger) (*Producer, error) {
 	} else {
 		logger = ProducerLogger(logger, cfg.DefaultTopic)
 	}
+	cfg.warnPlaintextPassword(logger)
 
 	return &Producer{
 		client: client,

@@ -5,12 +5,15 @@ package franz
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/oddbit-project/blueprint/crypt/secure"
+	"github.com/oddbit-project/blueprint/log"
 	tlsProvider "github.com/oddbit-project/blueprint/provider/tls"
 	"github.com/oddbit-project/blueprint/types/duration"
 	"github.com/twmb/franz-go/pkg/kgo"
@@ -116,7 +119,20 @@ func (c *BaseConfig) Validate() error {
 	if c.AuthType == AuthTypeOAuth && !c.TLSEnable {
 		return ErrOAuthRequiresTLS
 	}
+	// a missing URL is reported by createOAuthMechanism
+	if c.AuthType == AuthTypeOAuth && c.OAuthTokenURL != "" {
+		if u, err := url.Parse(c.OAuthTokenURL); err != nil || u.Scheme != "https" || u.Hostname() == "" {
+			return ErrOAuthInsecureTokenURL
+		}
+	}
 	return nil
+}
+
+// warnPlaintextPassword logs a warning if the password is sent to the brokers without encryption
+func (c *BaseConfig) warnPlaintextPassword(logger *log.Logger) {
+	if c.AuthType == AuthTypePlain && !c.TLSEnable {
+		logger.Warn("SASL plain without tlsEnable: the credentials are sent in plaintext")
+	}
 }
 
 // DefaultBaseConfig returns base config with sensible defaults
@@ -584,6 +600,20 @@ func createAWSMSKIAMMechanism(cfg *BaseConfig) (sasl.Mechanism, error) {
 // oauthTokenTimeout limits a request to the OAuth token endpoint
 const oauthTokenTimeout = 30 * time.Second
 
+// oauthMaxRedirects limits the redirects followed by a request to the OAuth token endpoint
+const oauthMaxRedirects = 10
+
+// checkOAuthRedirect refuses redirects that would send the client secret in plaintext
+func checkOAuthRedirect(req *http.Request, via []*http.Request) error {
+	if req.URL.Scheme != "https" {
+		return ErrOAuthInsecureTokenURL
+	}
+	if len(via) >= oauthMaxRedirects {
+		return errors.New("too many redirects from the OAuth token URL")
+	}
+	return nil
+}
+
 // createOAuthMechanism creates OAuth/OIDC SASL mechanism, which gets access tokens from the token endpoint with the
 // client credentials grant
 func createOAuthMechanism(cfg *BaseConfig) (sasl.Mechanism, error) {
@@ -611,7 +641,7 @@ func createOAuthMechanism(cfg *BaseConfig) (sasl.Mechanism, error) {
 	}
 	// the token source caches the token and fetches a new one when it expires, so it outlives any one request
 	tokens := oauthConfig.TokenSource(context.WithValue(context.Background(), oauth2.HTTPClient,
-		&http.Client{Timeout: oauthTokenTimeout}))
+		&http.Client{Timeout: oauthTokenTimeout, CheckRedirect: checkOAuthRedirect}))
 
 	return oauth.Oauth(func(ctx context.Context) (oauth.Auth, error) {
 		token, err := tokens.Token()

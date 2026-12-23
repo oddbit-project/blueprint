@@ -578,12 +578,14 @@ func (s *ConsumerUnitTestSuite) TestIsolationLevelConfiguration() {
 				readerCfg := consumer.GetConfig()
 				s.NotNil(readerCfg)
 
-				// Check that the isolation level was set (if specified)
+				// Check the effective isolation level
 				switch tt.isolationLevel {
 				case "committed":
 					s.Equal(int(1), int(readerCfg.IsolationLevel), "IsolationLevel should be ReadCommitted (1)")
 				case "uncommitted":
 					s.Equal(int(0), int(readerCfg.IsolationLevel), "IsolationLevel should be ReadUncommitted (0)")
+				case "":
+					s.Equal(int(0), int(readerCfg.IsolationLevel), "IsolationLevel should default to ReadUncommitted (0)")
 				}
 			}
 		})

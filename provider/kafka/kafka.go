@@ -5,6 +5,7 @@ package kafka
 
 import (
 	"github.com/oddbit-project/blueprint/crypt/secure"
+	"github.com/oddbit-project/blueprint/log"
 	"github.com/oddbit-project/blueprint/utils"
 	"github.com/segmentio/kafka-go/sasl"
 	"github.com/segmentio/kafka-go/sasl/plain"
@@ -56,6 +57,13 @@ func createSASLMechanism(authType, username, password string) (sasl.Mechanism, e
 		return nil, nil
 	default:
 		return nil, ErrInvalidAuthType
+	}
+}
+
+// warnPlaintextPassword logs a warning if the password is sent to the brokers without encryption
+func warnPlaintextPassword(logger *log.Logger, authType string, tlsEnable bool) {
+	if authType == AuthTypePlain && !tlsEnable {
+		logger.Warn("SASL plain without tlsEnable: the credentials are sent in plaintext")
 	}
 }
 

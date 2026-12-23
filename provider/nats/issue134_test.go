@@ -178,7 +178,7 @@ func TestIssue134_GuardLoggerStillLogs(t *testing.T) {
 		assert.Contains(t, buf.String(), msg)
 	}
 
-	t.Run("subscribe, handler, ack and cancel", func(t *testing.T) {
+	t.Run("subscribe, handler and cancel", func(t *testing.T) {
 		logger, buf := setupTestLogger(t)
 		c := literal134(t, deliverServer(t, "reply.x"), "x", logger)
 		ctx, cancel := context.WithCancel(context.Background())
@@ -194,8 +194,23 @@ func TestIssue134_GuardLoggerStillLogs(t *testing.T) {
 		waitHandlers(t, c)
 		logged(t, buf, "Subscribed to NATS subject")
 		logged(t, buf, "Error processing NATS message")
-		logged(t, buf, "Failed to acknowledge message")
 		logged(t, buf, "Context canceled, stopping NATS subscription")
+	})
+	t.Run("failed ack", func(t *testing.T) {
+		logger, buf := setupTestLogger(t)
+		c := literal134(t, deliverServer(t, "reply.x"), "x", logger)
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		handled := make(chan struct{})
+		require.NoError(t, c.Subscribe(ctx, func(context.Context, Message) error {
+			c.Conn.Close()
+			close(handled)
+			return nil
+		}))
+		waitDone(t, handled, "handler never ran")
+		cancel()
+		waitHandlers(t, c)
+		logged(t, buf, "Failed to acknowledge message")
 	})
 	t.Run("subscribe errors", func(t *testing.T) {
 		logger, buf := setupTestLogger(t)

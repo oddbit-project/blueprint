@@ -151,6 +151,7 @@ func NewProducer(cfg *ProducerConfig, logger *log.Logger) (*Producer, error) {
 		// add kafka context
 		ProducerLogger(logger, cfg.Topic)
 	}
+	warnPlaintextPassword(logger, cfg.AuthType, cfg.TLSEnable)
 
 	return &Producer{
 		Brokers: cfg.Brokers,

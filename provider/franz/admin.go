@@ -112,6 +112,7 @@ func NewAdmin(cfg *AdminConfig, logger *log.Logger) (*Admin, error) {
 	} else {
 		logger = AdminLogger(logger, cfg.Brokers)
 	}
+	cfg.warnPlaintextPassword(logger)
 
 	return &Admin{
 		client:      client,
