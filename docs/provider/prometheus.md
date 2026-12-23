@@ -289,6 +289,7 @@ then call `Register`:
 package main
 
 import (
+	"errors"
 	"os"
 
 	"github.com/oddbit-project/blueprint/log"
@@ -305,9 +306,15 @@ func main() {
 		logger.Fatal(err, "could not create http server")
 	}
 
+	// with an empty token, WithAuthToken accepts requests without the header
+	token := os.Getenv("METRICS_TOKEN")
+	if token == "" {
+		logger.Fatal(errors.New("METRICS_TOKEN is not set"), "could not configure http server")
+	}
+
 	// middleware first...
 	if err := server.ProcessOptions(
-		httpserver.WithAuthToken("", os.Getenv("METRICS_TOKEN")), // X-API-Key header
+		httpserver.WithAuthToken("", token), // X-API-Key header
 	); err != nil {
 		logger.Fatal(err, "could not configure http server")
 	}
