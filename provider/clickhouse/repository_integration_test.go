@@ -25,6 +25,9 @@ type ClickhouseRepositoryTestSuite struct {
 	container testcontainers.Container
 }
 
+// testClickhouseImage is the server used by all integration tests of the package
+const testClickhouseImage = "clickhouse/clickhouse-server:26.12.4.14"
+
 // Complex record type for testing advanced repository features
 type ComplexTestRecord struct {
 	ID         int32             `ch:"id"`
@@ -45,7 +48,7 @@ func (s *ClickhouseRepositoryTestSuite) SetupSuite() {
 
 	// Setup ClickHouse testcontainer
 	req := testcontainers.ContainerRequest{
-		Image:        "clickhouse/clickhouse-server:latest",
+		Image:        testClickhouseImage,
 		ExposedPorts: []string{"9000/tcp", "8123/tcp"},
 		Env: map[string]string{
 			"CLICKHOUSE_USER":                      "default",

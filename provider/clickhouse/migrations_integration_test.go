@@ -32,7 +32,7 @@ func (s *ClickhouseMigrationTestSuite) SetupSuite() {
 
 	// Setup ClickHouse testcontainer
 	req := testcontainers.ContainerRequest{
-		Image:        "clickhouse/clickhouse-server:latest",
+		Image:        testClickhouseImage,
 		ExposedPorts: []string{"9000/tcp", "8123/tcp"},
 		Env: map[string]string{
 			"CLICKHOUSE_USER":                      "default",
