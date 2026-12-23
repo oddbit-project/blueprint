@@ -19,13 +19,20 @@ import (
 func main() {
 	// Command line flags for mode selection
 	mode := flag.String("mode", "both", "Run mode: producer, consumer, or both")
-	url := flag.String("url", "nats://localhost:4222", "NATS server URL")
+	// the default is not given to flag, which would print the credentials in NATS_URL with -h
+	url := flag.String("url", "", "NATS server URL (default $NATS_URL, or nats://localhost:4222); put a URL with credentials in NATS_URL")
 	subject := flag.String("subject", "blueprint.sample", "Subject to use")
 	queue := flag.String("queue", "", "Queue group (optional)")
 	flag.Parse()
 
+	if *url == "" {
+		*url = os.Getenv("NATS_URL")
+	}
+	if *url == "" {
+		*url = "nats://localhost:4222"
+	}
+
 	fmt.Printf("NATS Sample: Running in %s mode\n", *mode)
-	fmt.Printf("NATS Server: %s\n", *url)
 	fmt.Printf("Subject: %s\n", *subject)
 	if *queue != "" {
 		fmt.Printf("Queue Group: %s\n", *queue)
@@ -91,7 +98,6 @@ func runProducer(ctx context.Context, url, subject string) {
 	defer producer.Disconnect()
 
 	logger.Info("Producer connected and ready", log.KV{
-		"url":     url,
 		"subject": subject,
 	})
 
@@ -147,7 +153,6 @@ func runConsumer(ctx context.Context, url, subject, queue string) {
 	defer consumer.Disconnect()
 
 	logger.Info("Consumer connected and ready", log.KV{
-		"url":     url,
 		"subject": subject,
 		"queue":   queue,
 	})

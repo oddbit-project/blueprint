@@ -43,7 +43,7 @@ docker-compose logs -f minio
 ```
 
 Set `MINIO_ROOT_PASSWORD` before starting it to use a password other than `minioadmin`, and pass the same one to the CLI
-with `--secret-key`. If you started an earlier version of this stack, `demo-bucket` is still public: remove the volume
+in `S3_SECRET_KEY`. If you started an earlier version of this stack, `demo-bucket` is still public: remove the volume
 with `docker-compose down -v`, or run `mc anonymous set none` on the bucket.
 
 #### Option B: Using Docker directly
@@ -105,7 +105,6 @@ echo "Hello, S3!" > test.txt
 - `--endpoint` - S3 endpoint URL (default: localhost:9000, use localhost:9010 for docker-compose)
 - `--region` - AWS region (default: us-east-1)
 - `--access-key` - S3 access key (default: minioadmin)
-- `--secret-key` - S3 secret key (default: minioadmin)
 - `--ssl` - Enable SSL/TLS (default: false for localhost)
 - `--verbose` - Enable verbose logging
 - `--upload-timeout` - Upload timeout in seconds (default: 1800 for large files)
@@ -119,7 +118,8 @@ echo "Hello, S3!" > test.txt
 
 ### Environment Variables
 
-For production use, set credentials via environment variables:
+The secret key is read from `S3_SECRET_KEY` (default: minioadmin). It is not a flag, because other users can read the
+arguments of a process:
 
 ```bash
 export S3_SECRET_KEY="your-secret-key"
@@ -130,24 +130,26 @@ export S3_SECRET_KEY="your-secret-key"
 
 ### Working with Different S3 Services
 
+Set `S3_SECRET_KEY` first.
+
 #### AWS S3
 ```bash
 ./s3-cli --endpoint s3.amazonaws.com --region us-west-2 --ssl \
-  --access-key YOUR_ACCESS_KEY --secret-key YOUR_SECRET_KEY \
+  --access-key YOUR_ACCESS_KEY \
   list-buckets
 ```
 
 #### DigitalOcean Spaces
 ```bash
 ./s3-cli --endpoint nyc3.digitaloceanspaces.com --region us-east-1 --ssl \
-  --access-key YOUR_SPACES_KEY --secret-key YOUR_SPACES_SECRET \
+  --access-key YOUR_SPACES_KEY \
   list-buckets
 ```
 
 #### Backblaze B2 (S3-compatible API)
 ```bash
 ./s3-cli --endpoint s3.us-west-002.backblazeb2.com --region us-west-002 --ssl \
-  --access-key YOUR_KEY_ID --secret-key YOUR_APPLICATION_KEY \
+  --access-key YOUR_KEY_ID \
   list-buckets
 ```
 

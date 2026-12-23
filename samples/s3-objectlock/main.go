@@ -29,18 +29,17 @@ func main() {
 		endpoint  = flag.String("endpoint", "localhost:9000", "S3 endpoint")
 		region    = flag.String("region", "us-east-1", "S3 region")
 		accessKey = flag.String("access-key", "minioadmin", "S3 access key")
-		secretKey = flag.String("secret-key", "minioadmin", "S3 secret key")
 		useSSL    = flag.Bool("ssl", false, "Use SSL/TLS")
 	)
 	flag.Parse()
 
-	if err := run(*endpoint, *region, *accessKey, *secretKey, *useSSL); err != nil {
+	if err := run(*endpoint, *region, *accessKey, *useSSL); err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}
 }
 
-func run(endpoint, region, accessKey, secretKey string, useSSL bool) error {
+func run(endpoint, region, accessKey string, useSSL bool) error {
 	logger := log.New("s3-objectlock")
 
 	config := s3.NewConfig()
@@ -50,9 +49,12 @@ func run(endpoint, region, accessKey, secretKey string, useSSL bool) error {
 	config.UseSSL = useSSL
 	config.ForcePathStyle = true // required for MinIO
 
-	// Provide the secret via an environment variable (never hardcode in production).
-	_ = os.Setenv("S3_OBJECTLOCK_SECRET", secretKey)
-	config.PasswordEnvVar = "S3_OBJECTLOCK_SECRET"
+	// The secret key is not a flag, because other users can read the arguments of a process.
+	// The default is the one of the local MinIO.
+	if os.Getenv("S3_SECRET_KEY") == "" {
+		_ = os.Setenv("S3_SECRET_KEY", "minioadmin")
+	}
+	config.PasswordEnvVar = "S3_SECRET_KEY"
 
 	client, err := s3.NewClient(config, logger)
 	if err != nil {

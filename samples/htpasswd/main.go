@@ -131,7 +131,7 @@ func NewHtpasswdFile(create bool, filename string) (*HtpasswdFile, error) {
 }
 
 func (f *HtpasswdFile) Save() error {
-	file, err := os.OpenFile(f.filename, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
+	file, err := os.OpenFile(f.filename, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600)
 	if err != nil {
 		return fmt.Errorf("failed to create file %s: %w", f.filename, err)
 	}
