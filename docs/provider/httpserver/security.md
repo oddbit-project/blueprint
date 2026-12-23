@@ -1330,6 +1330,12 @@ Expected output:
 // Complete secure setup
 func setupSecureAPI() *gin.Engine {
     router := gin.Default()
+
+    // Without this, clients can bypass the rate limit with X-Forwarded-For;
+    // behind a reverse proxy, pass its addresses instead of nil
+    if err := router.SetTrustedProxies(nil); err != nil {
+        panic(err)
+    }
     
     // Security headers
     router.Use(security.SecurityMiddleware(security.DefaultSecurityConfig()))
@@ -1367,6 +1373,12 @@ func setupSecureAPI() *gin.Engine {
 ```go
 func setupSecureWebApp() *gin.Engine {
     router := gin.Default()
+
+    // Without this, clients can bypass the rate limit with X-Forwarded-For;
+    // behind a reverse proxy, pass its addresses instead of nil
+    if err := router.SetTrustedProxies(nil); err != nil {
+        panic(err)
+    }
     
     // Security headers with CSP for web content
     securityConfig := security.DefaultSecurityConfig()
