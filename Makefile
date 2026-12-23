@@ -152,13 +152,18 @@ benchmark-s3:
 install-sbom-tool:
 	go install github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@$(CYCLONEDX_GOMOD_VERSION)
 
+# Runs in a temporary clone: ignored files such as .venv can break the module hashes. In the workspace,
+# every SBOM would list the dependencies of all modules instead of its own.
 sbom: require-providers install-sbom-tool
-	@echo "Generating SBOM for core module..."
-	@cyclonedx-gomod mod -licenses -json -output sbom-core.json
+	@echo "Generating SBOMs from the last commit; uncommitted changes are not included"
 	@mkdir -p sbom-providers
-	@for provider in $(PROVIDERS); do \
+	@out="$(CURDIR)"; tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
+	git clone -q . "$$tmp/src" && cd "$$tmp/src" && export GOWORK=off && \
+	echo "Generating SBOM for core module..." && \
+	cyclonedx-gomod mod -licenses -json -output "$$out/sbom-core.json" && \
+	for provider in $(PROVIDERS); do \
 		echo "Generating SBOM for provider/$$provider..."; \
-		(cd provider/$$provider && cyclonedx-gomod mod -licenses -json -output ../../sbom-providers/sbom-$$provider.json) || exit 1; \
+		(cd provider/$$provider && cyclonedx-gomod mod -licenses -json -output "$$out/sbom-providers/sbom-$$provider.json") || exit 1; \
 	done
 	@cp sbom-core.json $(SBOM_FILE)
 	@echo "Core SBOM generated: $(SBOM_FILE)"
