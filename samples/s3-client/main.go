@@ -114,7 +114,6 @@ func main() {
 		endpoint      = flag.String("endpoint", defaultEndpoint, "S3 endpoint URL")
 		region        = flag.String("region", defaultRegion, "S3 region")
 		accessKey     = flag.String("access-key", defaultAccessKey, "S3 access key")
-		secretKey     = flag.String("secret-key", defaultSecretKey, "S3 secret key")
 		useSSL        = flag.Bool("ssl", false, "Use SSL/TLS connection")
 		verbose       = flag.Bool("verbose", false, "Enable verbose logging")
 		showVersion   = flag.Bool("version", false, "Show version information")
@@ -188,15 +187,11 @@ func main() {
 	config.MaxConnsPerHost = *maxConnsPerHost
 	config.IdleConnTimeout = time.Duration(*idleConnTimeout) * time.Second
 
-	// Set secret key using environment variable or flag
-	if envSecret := os.Getenv("S3_SECRET_KEY"); envSecret != "" {
-		config.PasswordEnvVar = "S3_SECRET_KEY"
-	} else {
-		// For demo purposes, we'll use the flag value directly
-		// In production, always use environment variables or secure credential files
-		_ = os.Setenv("S3_SECRET_KEY_DEMO", *secretKey)
-		config.PasswordEnvVar = "S3_SECRET_KEY_DEMO"
+	// The secret key is not a flag, because other users can read the arguments of a process
+	if os.Getenv("S3_SECRET_KEY") == "" {
+		_ = os.Setenv("S3_SECRET_KEY", defaultSecretKey)
 	}
+	config.PasswordEnvVar = "S3_SECRET_KEY"
 
 	if *verbose {
 		logger.Info("Credential configuration", map[string]interface{}{

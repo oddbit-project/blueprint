@@ -66,7 +66,6 @@ class HMACClient:
         
         # Create HTTP session
         self.session = requests.Session()
-        self.session.timeout = self.config['timeout']
     
     def _validate_config(self):
         """Validate client configuration."""
@@ -355,6 +354,9 @@ class HMACClient:
             headers['Content-Type'] = 'application/json'
         
         kwargs['headers'] = headers
+        
+        # requests has no session-wide timeout
+        kwargs.setdefault('timeout', self.config['timeout'])
         
         # Set request body
         if body:

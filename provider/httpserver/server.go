@@ -195,6 +195,7 @@ func WithDefaultSecurityHeaders() OptionsFunc {
 
 // WithAuthToken returns an OptionsFunc that enables token-based authentication.
 // If headerName is empty, auth.DefaultTokenAuthHeader is used.
+// An empty secret disables authentication: requests without the header are accepted.
 func WithAuthToken(headerName, secret string) OptionsFunc {
 	return func(s *Server) error {
 		if headerName == "" {

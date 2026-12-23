@@ -35,11 +35,10 @@ func TestSimpleIntegration(t *testing.T) {
 	// Start fresh container
 	cmd := exec.Command("docker", "run", "-d",
 		"--name", "simple-minio-test",
-		"-p", "9020:9000",
-		"-p", "9021:9001",
+		"-p", "127.0.0.1:9020:9000",
 		"-e", "MINIO_ROOT_USER=minioadmin",
 		"-e", "MINIO_ROOT_PASSWORD=minioadmin",
-		testMinIOImage, "server", "/data", "--console-address", ":9001")
+		testMinIOImage, "server", "/data")
 
 	err := cmd.Run()
 	require.NoError(t, err, "Failed to start MinIO container")

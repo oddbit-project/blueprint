@@ -26,19 +26,28 @@ type User struct {
 }
 
 func main() {
-	dbPath := filepath.Join(os.TempDir(), "blueprint-dbx-sample.db")
-	_ = os.Remove(dbPath)
-	defer func() { _ = os.Remove(dbPath) }()
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
+	dir, err := os.MkdirTemp("", "blueprint-dbx-sample-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	dbPath := filepath.Join(dir, "sample.db")
 
 	cfg := sqlite.NewClientConfig()
 	cfg.DSN = dbPath
 
 	client, err := sqlite.NewClient(cfg)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	if err := client.Connect(); err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer client.Disconnect()
 
@@ -49,41 +58,42 @@ func main() {
 		name TEXT NOT NULL
 	)`
 	if _, err := client.Db().ExecContext(ctx, createUsers); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	q, err := dbx.FromClient(client)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	repo, err := dbx.NewRepository[User](q, "users")
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	if err := repo.Insert(ctx, &User{Name: "alice"}); err != nil {
-		log.Fatal(err)
+		return err
 	}
 	if err := repo.Insert(ctx, &User{Name: "bob"}); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	count, err := repo.Count(ctx, nil)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	fmt.Printf("count=%d\n", count)
 
 	alice, err := repo.GetBy(ctx, map[string]any{"name": "alice"})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	fmt.Printf("name=%s\n", alice.Name)
 
 	found, err := repo.List(ctx, repo.Select().Where(gohan.Col("name").Contains("ali")))
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	fmt.Printf("found=%d\n", len(found))
+	return nil
 }

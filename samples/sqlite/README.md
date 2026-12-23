@@ -12,4 +12,4 @@ Minimal end-to-end example of the `provider/sqlite` provider:
 go run ./samples/sqlite
 ```
 
-The database file is created at `$TMPDIR/blueprint-sqlite-sample.db` and wiped on each run.
+The database file is created in a new temporary directory, which is removed at the end.
