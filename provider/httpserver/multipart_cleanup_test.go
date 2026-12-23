@@ -45,7 +45,7 @@ func multipartTestUpload(t *testing.T, router *gin.Engine, http2 bool) int {
 
 	resp, err := server.Client().Post(server.URL+"/upload", form.FormDataContentType(), &body)
 	require.NoError(t, err)
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if http2 {
 		require.Equal(t, 2, resp.ProtoMajor)
 	} else {
@@ -155,7 +155,7 @@ func TestMultipartFilesRemoved(t *testing.T) {
 					if !assert.NoError(t, err) {
 						return
 					}
-					defer file.Close()
+					defer func() { _ = file.Close() }()
 					content, err := io.ReadAll(file)
 					assert.NoError(t, err)
 					assert.Equal(t, multipartTestContent, string(content))
