@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
     
     
       
@@ -33,7 +33,7 @@
       
     
     
-      <link rel="stylesheet" href="../../../assets/stylesheets/main.484c7ddc.min.css">
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.ec1eaa64.min.css">
       
         
         <link rel="stylesheet" href="../../../assets/stylesheets/palette.ab4e12ef.min.css">
@@ -1677,6 +1677,17 @@
     <span class="md-ellipsis">
       
         Security Defaults
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#session-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Session Limits
       
     </span>
   </a>
@@ -3688,6 +3699,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#session-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Session Limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#production-configuration-example" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4340,9 +4362,12 @@ same request.</p>
 </span><span id="__span-5-14"><a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">    </span><span class="nx">IdleTimeoutSeconds</span><span class="w">     </span><span class="kt">int</span><span class="w">    </span><span class="s">`json:"idleTimeoutSeconds"`</span><span class="w">     </span><span class="c1">// Idle timeout (default: 900)</span>
 </span><span id="__span-5-15"><a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">    </span><span class="nx">CleanupIntervalSeconds</span><span class="w"> </span><span class="kt">int</span><span class="w">    </span><span class="s">`json:"cleanupIntervalSeconds"`</span><span class="w"> </span><span class="c1">// Cleanup frequency (default: 300)</span>
 </span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a>
-</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">    </span><span class="c1">// Encryption configuration (optional)</span>
-</span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">    </span><span class="nx">EncryptionKey</span><span class="w">          </span><span class="nx">secure</span><span class="p">.</span><span class="nx">DefaultCredentialConfig</span><span class="w"> </span><span class="s">`json:"encryptionKey"`</span>
-</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="p">}</span>
+</span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">    </span><span class="c1">// Sessions with values but no identity (0: default of 100000, negative: no limit)</span>
+</span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">    </span><span class="nx">MaxAnonymousSessions</span><span class="w">   </span><span class="kt">int</span><span class="w">    </span><span class="s">`json:"maxAnonymousSessions"`</span>
+</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a>
+</span><span id="__span-5-20"><a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="w">    </span><span class="c1">// Encryption configuration (optional)</span>
+</span><span id="__span-5-21"><a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="w">    </span><span class="nx">EncryptionKey</span><span class="w">          </span><span class="nx">secure</span><span class="p">.</span><span class="nx">DefaultCredentialConfig</span><span class="w"> </span><span class="s">`json:"encryptionKey"`</span>
+</span><span id="__span-5-22"><a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="p">}</span>
 </span></code></pre></div>
 <h3 id="security-defaults">Security Defaults<a class="headerlink" href="#security-defaults" title="Permanent link">&para;</a></h3>
 <div class="language-go highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kd">const</span><span class="w"> </span><span class="p">(</span>
@@ -4353,8 +4378,24 @@ same request.</p>
 </span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">    </span><span class="nx">DefaultHttpOnly</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="w">  </span><span class="c1">// No JS access</span>
 </span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="nx">DefaultSameSite</span><span class="w">           </span><span class="o">=</span><span class="w"> </span><span class="nx">http</span><span class="p">.</span><span class="nx">SameSiteStrictMode</span>
 </span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">    </span><span class="nx">DefaultCleanupInterval</span><span class="w">    </span><span class="o">=</span><span class="w"> </span><span class="mi">300</span><span class="w">   </span><span class="c1">// 5 minutes</span>
-</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="p">)</span>
+</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">    </span><span class="nx">DefaultMaxAnonymousSessions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">100000</span><span class="w"> </span><span class="c1">// sessions with values but no identity</span>
+</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="p">)</span>
 </span></code></pre></div>
+<h3 id="session-limits">Session Limits<a class="headerlink" href="#session-limits" title="Permanent link">&para;</a></h3>
+<p>Every request without a valid session cookie creates a session, so the store limits how many it keeps. When there are too
+many, it deletes the least recently used:</p>
+<ul>
+<li>sessions without values: 10,000. The client gets a new session on its next request;</li>
+<li>sessions with values but no identity, such as a CSRF token or a shopping cart: <code>MaxAnonymousSessions</code>.</li>
+</ul>
+<p>Sessions with an identity (<code>SetIdentity</code>) are never deleted to make room (with a custom backend, only if it implements
+<code>kv.AtomicSwapper</code>). If you store the user in a value of your own
+instead, the session counts as anonymous.</p>
+<p>Each <code>Store</code> counts the sessions that were last used through it: with a shared backend such as Redis, each instance has its
+own limits, and does not count the sessions stored before it started. Deleting a session takes up to three more calls to the
+backend. A custom <code>SessionStore</code> must set its own limits.</p>
+<p>During a flood of requests, a login can fail if more sessions than the limit are created after the user opens the form and
+before the login is saved. With <code>CSRFProtection</code>, the response is then 403. The user must reload the form and log in again.</p>
 <h3 id="production-configuration-example">Production Configuration Example<a class="headerlink" href="#production-configuration-example" title="Permanent link">&para;</a></h3>
 <div class="language-json highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">{</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">"session"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -5010,64 +5051,67 @@ is a no-op for the Redis backend.</p>
 </span><span id="__span-24-163"><a id="__codelineno-24-163" name="__codelineno-24-163" href="#__codelineno-24-163"></a><span class="w">    </span><span class="c1">// Get flash message</span>
 </span><span id="__span-24-164"><a id="__codelineno-24-164" name="__codelineno-24-164" href="#__codelineno-24-164"></a><span class="w">    </span><span class="nx">flashMessage</span><span class="p">,</span><span class="w"> </span><span class="nx">_</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">sess</span><span class="p">.</span><span class="nx">GetFlashString</span><span class="p">()</span>
 </span><span id="__span-24-165"><a id="__codelineno-24-165" name="__codelineno-24-165" href="#__codelineno-24-165"></a>
-</span><span id="__span-24-166"><a id="__codelineno-24-166" name="__codelineno-24-166" href="#__codelineno-24-166"></a><span class="w">    </span><span class="nx">c</span><span class="p">.</span><span class="nx">HTML</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span><span class="w"> </span><span class="s">"dashboard.html"</span><span class="p">,</span><span class="w"> </span><span class="nx">gin</span><span class="p">.</span><span class="nx">H</span><span class="p">{</span>
-</span><span id="__span-24-167"><a id="__codelineno-24-167" name="__codelineno-24-167" href="#__codelineno-24-167"></a><span class="w">        </span><span class="s">"user"</span><span class="p">:</span><span class="w"> </span><span class="nx">user</span><span class="p">,</span>
-</span><span id="__span-24-168"><a id="__codelineno-24-168" name="__codelineno-24-168" href="#__codelineno-24-168"></a><span class="w">        </span><span class="s">"flash"</span><span class="p">:</span><span class="w"> </span><span class="nx">flashMessage</span><span class="p">,</span>
-</span><span id="__span-24-169"><a id="__codelineno-24-169" name="__codelineno-24-169" href="#__codelineno-24-169"></a><span class="w">        </span><span class="s">"csrf_token"</span><span class="p">:</span><span class="w"> </span><span class="nx">security</span><span class="p">.</span><span class="nx">GenerateCSRFToken</span><span class="p">(</span><span class="nx">c</span><span class="p">),</span>
-</span><span id="__span-24-170"><a id="__codelineno-24-170" name="__codelineno-24-170" href="#__codelineno-24-170"></a><span class="w">    </span><span class="p">})</span>
-</span><span id="__span-24-171"><a id="__codelineno-24-171" name="__codelineno-24-171" href="#__codelineno-24-171"></a><span class="p">}</span>
-</span><span id="__span-24-172"><a id="__codelineno-24-172" name="__codelineno-24-172" href="#__codelineno-24-172"></a>
-</span><span id="__span-24-173"><a id="__codelineno-24-173" name="__codelineno-24-173" href="#__codelineno-24-173"></a><span class="kd">func</span><span class="w"> </span><span class="nx">logoutHandler</span><span class="p">(</span><span class="nx">sessionManager</span><span class="w"> </span><span class="o">*</span><span class="nx">session</span><span class="p">.</span><span class="nx">Manager</span><span class="p">)</span><span class="w"> </span><span class="nx">gin</span><span class="p">.</span><span class="nx">HandlerFunc</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-24-174"><a id="__codelineno-24-174" name="__codelineno-24-174" href="#__codelineno-24-174"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">c</span><span class="w"> </span><span class="o">*</span><span class="nx">gin</span><span class="p">.</span><span class="nx">Context</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-24-175"><a id="__codelineno-24-175" name="__codelineno-24-175" href="#__codelineno-24-175"></a><span class="w">        </span><span class="c1">// Clear session</span>
-</span><span id="__span-24-176"><a id="__codelineno-24-176" name="__codelineno-24-176" href="#__codelineno-24-176"></a><span class="w">        </span><span class="nx">sessionManager</span><span class="p">.</span><span class="nx">Clear</span><span class="p">(</span><span class="nx">c</span><span class="p">)</span>
-</span><span id="__span-24-177"><a id="__codelineno-24-177" name="__codelineno-24-177" href="#__codelineno-24-177"></a>
-</span><span id="__span-24-178"><a id="__codelineno-24-178" name="__codelineno-24-178" href="#__codelineno-24-178"></a><span class="w">        </span><span class="nx">c</span><span class="p">.</span><span class="nx">JSON</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span><span class="w"> </span><span class="nx">gin</span><span class="p">.</span><span class="nx">H</span><span class="p">{</span>
-</span><span id="__span-24-179"><a id="__codelineno-24-179" name="__codelineno-24-179" href="#__codelineno-24-179"></a><span class="w">            </span><span class="s">"message"</span><span class="p">:</span><span class="w"> </span><span class="s">"Logged out successfully"</span><span class="p">,</span>
-</span><span id="__span-24-180"><a id="__codelineno-24-180" name="__codelineno-24-180" href="#__codelineno-24-180"></a><span class="w">            </span><span class="s">"redirect"</span><span class="p">:</span><span class="w"> </span><span class="s">"/"</span><span class="p">,</span>
-</span><span id="__span-24-181"><a id="__codelineno-24-181" name="__codelineno-24-181" href="#__codelineno-24-181"></a><span class="w">        </span><span class="p">})</span>
-</span><span id="__span-24-182"><a id="__codelineno-24-182" name="__codelineno-24-182" href="#__codelineno-24-182"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-24-183"><a id="__codelineno-24-183" name="__codelineno-24-183" href="#__codelineno-24-183"></a><span class="p">}</span>
-</span><span id="__span-24-184"><a id="__codelineno-24-184" name="__codelineno-24-184" href="#__codelineno-24-184"></a>
-</span><span id="__span-24-185"><a id="__codelineno-24-185" name="__codelineno-24-185" href="#__codelineno-24-185"></a><span class="kd">func</span><span class="w"> </span><span class="nx">requireRole</span><span class="p">(</span><span class="nx">role</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="nx">gin</span><span class="p">.</span><span class="nx">HandlerFunc</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-24-186"><a id="__codelineno-24-186" name="__codelineno-24-186" href="#__codelineno-24-186"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">c</span><span class="w"> </span><span class="o">*</span><span class="nx">gin</span><span class="p">.</span><span class="nx">Context</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-24-187"><a id="__codelineno-24-187" name="__codelineno-24-187" href="#__codelineno-24-187"></a><span class="w">        </span><span class="nx">user</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">getCurrentUser</span><span class="p">(</span><span class="nx">c</span><span class="p">)</span>
-</span><span id="__span-24-188"><a id="__codelineno-24-188" name="__codelineno-24-188" href="#__codelineno-24-188"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="nx">user</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-24-189"><a id="__codelineno-24-189" name="__codelineno-24-189" href="#__codelineno-24-189"></a><span class="w">            </span><span class="nx">c</span><span class="p">.</span><span class="nx">AbortWithStatusJSON</span><span class="p">(</span><span class="mi">401</span><span class="p">,</span><span class="w"> </span><span class="nx">gin</span><span class="p">.</span><span class="nx">H</span><span class="p">{</span><span class="s">"error"</span><span class="p">:</span><span class="w"> </span><span class="s">"Not authenticated"</span><span class="p">})</span>
-</span><span id="__span-24-190"><a id="__codelineno-24-190" name="__codelineno-24-190" href="#__codelineno-24-190"></a><span class="w">            </span><span class="k">return</span>
-</span><span id="__span-24-191"><a id="__codelineno-24-191" name="__codelineno-24-191" href="#__codelineno-24-191"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-24-192"><a id="__codelineno-24-192" name="__codelineno-24-192" href="#__codelineno-24-192"></a>
-</span><span id="__span-24-193"><a id="__codelineno-24-193" name="__codelineno-24-193" href="#__codelineno-24-193"></a><span class="w">        </span><span class="nx">hasRole</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="kc">false</span>
-</span><span id="__span-24-194"><a id="__codelineno-24-194" name="__codelineno-24-194" href="#__codelineno-24-194"></a><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="nx">_</span><span class="p">,</span><span class="w"> </span><span class="nx">userRole</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">range</span><span class="w"> </span><span class="nx">user</span><span class="p">.</span><span class="nx">Roles</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-24-195"><a id="__codelineno-24-195" name="__codelineno-24-195" href="#__codelineno-24-195"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="nx">userRole</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nx">role</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-24-196"><a id="__codelineno-24-196" name="__codelineno-24-196" href="#__codelineno-24-196"></a><span class="w">                </span><span class="nx">hasRole</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
-</span><span id="__span-24-197"><a id="__codelineno-24-197" name="__codelineno-24-197" href="#__codelineno-24-197"></a><span class="w">                </span><span class="k">break</span>
-</span><span id="__span-24-198"><a id="__codelineno-24-198" name="__codelineno-24-198" href="#__codelineno-24-198"></a><span class="w">            </span><span class="p">}</span>
-</span><span id="__span-24-199"><a id="__codelineno-24-199" name="__codelineno-24-199" href="#__codelineno-24-199"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-24-200"><a id="__codelineno-24-200" name="__codelineno-24-200" href="#__codelineno-24-200"></a>
-</span><span id="__span-24-201"><a id="__codelineno-24-201" name="__codelineno-24-201" href="#__codelineno-24-201"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="o">!</span><span class="nx">hasRole</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-24-202"><a id="__codelineno-24-202" name="__codelineno-24-202" href="#__codelineno-24-202"></a><span class="w">            </span><span class="nx">c</span><span class="p">.</span><span class="nx">AbortWithStatusJSON</span><span class="p">(</span><span class="mi">403</span><span class="p">,</span><span class="w"> </span><span class="nx">gin</span><span class="p">.</span><span class="nx">H</span><span class="p">{</span><span class="s">"error"</span><span class="p">:</span><span class="w"> </span><span class="s">"Insufficient privileges"</span><span class="p">})</span>
-</span><span id="__span-24-203"><a id="__codelineno-24-203" name="__codelineno-24-203" href="#__codelineno-24-203"></a><span class="w">            </span><span class="k">return</span>
-</span><span id="__span-24-204"><a id="__codelineno-24-204" name="__codelineno-24-204" href="#__codelineno-24-204"></a><span class="w">        </span><span class="p">}</span>
-</span><span id="__span-24-205"><a id="__codelineno-24-205" name="__codelineno-24-205" href="#__codelineno-24-205"></a>
-</span><span id="__span-24-206"><a id="__codelineno-24-206" name="__codelineno-24-206" href="#__codelineno-24-206"></a><span class="w">        </span><span class="nx">c</span><span class="p">.</span><span class="nx">Next</span><span class="p">()</span>
-</span><span id="__span-24-207"><a id="__codelineno-24-207" name="__codelineno-24-207" href="#__codelineno-24-207"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-24-208"><a id="__codelineno-24-208" name="__codelineno-24-208" href="#__codelineno-24-208"></a><span class="p">}</span>
-</span><span id="__span-24-209"><a id="__codelineno-24-209" name="__codelineno-24-209" href="#__codelineno-24-209"></a>
-</span><span id="__span-24-210"><a id="__codelineno-24-210" name="__codelineno-24-210" href="#__codelineno-24-210"></a><span class="kd">func</span><span class="w"> </span><span class="nx">getCurrentUser</span><span class="p">(</span><span class="nx">c</span><span class="w"> </span><span class="o">*</span><span class="nx">gin</span><span class="p">.</span><span class="nx">Context</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="nx">UserIdentity</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-24-211"><a id="__codelineno-24-211" name="__codelineno-24-211" href="#__codelineno-24-211"></a><span class="w">    </span><span class="nx">sess</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">session</span><span class="p">.</span><span class="nx">Get</span><span class="p">(</span><span class="nx">c</span><span class="p">)</span>
-</span><span id="__span-24-212"><a id="__codelineno-24-212" name="__codelineno-24-212" href="#__codelineno-24-212"></a><span class="w">    </span><span class="nx">identity</span><span class="p">,</span><span class="w"> </span><span class="nx">ok</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">sess</span><span class="p">.</span><span class="nx">GetIdentity</span><span class="p">()</span>
-</span><span id="__span-24-213"><a id="__codelineno-24-213" name="__codelineno-24-213" href="#__codelineno-24-213"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="o">!</span><span class="nx">ok</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-24-214"><a id="__codelineno-24-214" name="__codelineno-24-214" href="#__codelineno-24-214"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">nil</span>
-</span><span id="__span-24-215"><a id="__codelineno-24-215" name="__codelineno-24-215" href="#__codelineno-24-215"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-24-216"><a id="__codelineno-24-216" name="__codelineno-24-216" href="#__codelineno-24-216"></a>
-</span><span id="__span-24-217"><a id="__codelineno-24-217" name="__codelineno-24-217" href="#__codelineno-24-217"></a><span class="w">    </span><span class="nx">user</span><span class="p">,</span><span class="w"> </span><span class="nx">ok</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">identity</span><span class="p">.(</span><span class="o">*</span><span class="nx">UserIdentity</span><span class="p">)</span>
-</span><span id="__span-24-218"><a id="__codelineno-24-218" name="__codelineno-24-218" href="#__codelineno-24-218"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="o">!</span><span class="nx">ok</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-24-219"><a id="__codelineno-24-219" name="__codelineno-24-219" href="#__codelineno-24-219"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">nil</span>
-</span><span id="__span-24-220"><a id="__codelineno-24-220" name="__codelineno-24-220" href="#__codelineno-24-220"></a><span class="w">    </span><span class="p">}</span>
-</span><span id="__span-24-221"><a id="__codelineno-24-221" name="__codelineno-24-221" href="#__codelineno-24-221"></a>
-</span><span id="__span-24-222"><a id="__codelineno-24-222" name="__codelineno-24-222" href="#__codelineno-24-222"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">user</span>
-</span><span id="__span-24-223"><a id="__codelineno-24-223" name="__codelineno-24-223" href="#__codelineno-24-223"></a><span class="p">}</span>
+</span><span id="__span-24-166"><a id="__codelineno-24-166" name="__codelineno-24-166" href="#__codelineno-24-166"></a><span class="w">    </span><span class="c1">// CSRFProtection stores the token in the session</span>
+</span><span id="__span-24-167"><a id="__codelineno-24-167" name="__codelineno-24-167" href="#__codelineno-24-167"></a><span class="w">    </span><span class="nx">csrfToken</span><span class="p">,</span><span class="w"> </span><span class="nx">_</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">sess</span><span class="p">.</span><span class="nx">GetString</span><span class="p">(</span><span class="s">"_csrf"</span><span class="p">)</span>
+</span><span id="__span-24-168"><a id="__codelineno-24-168" name="__codelineno-24-168" href="#__codelineno-24-168"></a>
+</span><span id="__span-24-169"><a id="__codelineno-24-169" name="__codelineno-24-169" href="#__codelineno-24-169"></a><span class="w">    </span><span class="nx">c</span><span class="p">.</span><span class="nx">HTML</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span><span class="w"> </span><span class="s">"dashboard.html"</span><span class="p">,</span><span class="w"> </span><span class="nx">gin</span><span class="p">.</span><span class="nx">H</span><span class="p">{</span>
+</span><span id="__span-24-170"><a id="__codelineno-24-170" name="__codelineno-24-170" href="#__codelineno-24-170"></a><span class="w">        </span><span class="s">"user"</span><span class="p">:</span><span class="w"> </span><span class="nx">user</span><span class="p">,</span>
+</span><span id="__span-24-171"><a id="__codelineno-24-171" name="__codelineno-24-171" href="#__codelineno-24-171"></a><span class="w">        </span><span class="s">"flash"</span><span class="p">:</span><span class="w"> </span><span class="nx">flashMessage</span><span class="p">,</span>
+</span><span id="__span-24-172"><a id="__codelineno-24-172" name="__codelineno-24-172" href="#__codelineno-24-172"></a><span class="w">        </span><span class="s">"csrf_token"</span><span class="p">:</span><span class="w"> </span><span class="nx">csrfToken</span><span class="p">,</span>
+</span><span id="__span-24-173"><a id="__codelineno-24-173" name="__codelineno-24-173" href="#__codelineno-24-173"></a><span class="w">    </span><span class="p">})</span>
+</span><span id="__span-24-174"><a id="__codelineno-24-174" name="__codelineno-24-174" href="#__codelineno-24-174"></a><span class="p">}</span>
+</span><span id="__span-24-175"><a id="__codelineno-24-175" name="__codelineno-24-175" href="#__codelineno-24-175"></a>
+</span><span id="__span-24-176"><a id="__codelineno-24-176" name="__codelineno-24-176" href="#__codelineno-24-176"></a><span class="kd">func</span><span class="w"> </span><span class="nx">logoutHandler</span><span class="p">(</span><span class="nx">sessionManager</span><span class="w"> </span><span class="o">*</span><span class="nx">session</span><span class="p">.</span><span class="nx">Manager</span><span class="p">)</span><span class="w"> </span><span class="nx">gin</span><span class="p">.</span><span class="nx">HandlerFunc</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-177"><a id="__codelineno-24-177" name="__codelineno-24-177" href="#__codelineno-24-177"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">c</span><span class="w"> </span><span class="o">*</span><span class="nx">gin</span><span class="p">.</span><span class="nx">Context</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-178"><a id="__codelineno-24-178" name="__codelineno-24-178" href="#__codelineno-24-178"></a><span class="w">        </span><span class="c1">// Clear session</span>
+</span><span id="__span-24-179"><a id="__codelineno-24-179" name="__codelineno-24-179" href="#__codelineno-24-179"></a><span class="w">        </span><span class="nx">sessionManager</span><span class="p">.</span><span class="nx">Clear</span><span class="p">(</span><span class="nx">c</span><span class="p">)</span>
+</span><span id="__span-24-180"><a id="__codelineno-24-180" name="__codelineno-24-180" href="#__codelineno-24-180"></a>
+</span><span id="__span-24-181"><a id="__codelineno-24-181" name="__codelineno-24-181" href="#__codelineno-24-181"></a><span class="w">        </span><span class="nx">c</span><span class="p">.</span><span class="nx">JSON</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span><span class="w"> </span><span class="nx">gin</span><span class="p">.</span><span class="nx">H</span><span class="p">{</span>
+</span><span id="__span-24-182"><a id="__codelineno-24-182" name="__codelineno-24-182" href="#__codelineno-24-182"></a><span class="w">            </span><span class="s">"message"</span><span class="p">:</span><span class="w"> </span><span class="s">"Logged out successfully"</span><span class="p">,</span>
+</span><span id="__span-24-183"><a id="__codelineno-24-183" name="__codelineno-24-183" href="#__codelineno-24-183"></a><span class="w">            </span><span class="s">"redirect"</span><span class="p">:</span><span class="w"> </span><span class="s">"/"</span><span class="p">,</span>
+</span><span id="__span-24-184"><a id="__codelineno-24-184" name="__codelineno-24-184" href="#__codelineno-24-184"></a><span class="w">        </span><span class="p">})</span>
+</span><span id="__span-24-185"><a id="__codelineno-24-185" name="__codelineno-24-185" href="#__codelineno-24-185"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-24-186"><a id="__codelineno-24-186" name="__codelineno-24-186" href="#__codelineno-24-186"></a><span class="p">}</span>
+</span><span id="__span-24-187"><a id="__codelineno-24-187" name="__codelineno-24-187" href="#__codelineno-24-187"></a>
+</span><span id="__span-24-188"><a id="__codelineno-24-188" name="__codelineno-24-188" href="#__codelineno-24-188"></a><span class="kd">func</span><span class="w"> </span><span class="nx">requireRole</span><span class="p">(</span><span class="nx">role</span><span class="w"> </span><span class="kt">string</span><span class="p">)</span><span class="w"> </span><span class="nx">gin</span><span class="p">.</span><span class="nx">HandlerFunc</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-189"><a id="__codelineno-24-189" name="__codelineno-24-189" href="#__codelineno-24-189"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="kd">func</span><span class="p">(</span><span class="nx">c</span><span class="w"> </span><span class="o">*</span><span class="nx">gin</span><span class="p">.</span><span class="nx">Context</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-190"><a id="__codelineno-24-190" name="__codelineno-24-190" href="#__codelineno-24-190"></a><span class="w">        </span><span class="nx">user</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">getCurrentUser</span><span class="p">(</span><span class="nx">c</span><span class="p">)</span>
+</span><span id="__span-24-191"><a id="__codelineno-24-191" name="__codelineno-24-191" href="#__codelineno-24-191"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="nx">user</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-192"><a id="__codelineno-24-192" name="__codelineno-24-192" href="#__codelineno-24-192"></a><span class="w">            </span><span class="nx">c</span><span class="p">.</span><span class="nx">AbortWithStatusJSON</span><span class="p">(</span><span class="mi">401</span><span class="p">,</span><span class="w"> </span><span class="nx">gin</span><span class="p">.</span><span class="nx">H</span><span class="p">{</span><span class="s">"error"</span><span class="p">:</span><span class="w"> </span><span class="s">"Not authenticated"</span><span class="p">})</span>
+</span><span id="__span-24-193"><a id="__codelineno-24-193" name="__codelineno-24-193" href="#__codelineno-24-193"></a><span class="w">            </span><span class="k">return</span>
+</span><span id="__span-24-194"><a id="__codelineno-24-194" name="__codelineno-24-194" href="#__codelineno-24-194"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-24-195"><a id="__codelineno-24-195" name="__codelineno-24-195" href="#__codelineno-24-195"></a>
+</span><span id="__span-24-196"><a id="__codelineno-24-196" name="__codelineno-24-196" href="#__codelineno-24-196"></a><span class="w">        </span><span class="nx">hasRole</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="kc">false</span>
+</span><span id="__span-24-197"><a id="__codelineno-24-197" name="__codelineno-24-197" href="#__codelineno-24-197"></a><span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="nx">_</span><span class="p">,</span><span class="w"> </span><span class="nx">userRole</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">range</span><span class="w"> </span><span class="nx">user</span><span class="p">.</span><span class="nx">Roles</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-198"><a id="__codelineno-24-198" name="__codelineno-24-198" href="#__codelineno-24-198"></a><span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="nx">userRole</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nx">role</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-199"><a id="__codelineno-24-199" name="__codelineno-24-199" href="#__codelineno-24-199"></a><span class="w">                </span><span class="nx">hasRole</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span id="__span-24-200"><a id="__codelineno-24-200" name="__codelineno-24-200" href="#__codelineno-24-200"></a><span class="w">                </span><span class="k">break</span>
+</span><span id="__span-24-201"><a id="__codelineno-24-201" name="__codelineno-24-201" href="#__codelineno-24-201"></a><span class="w">            </span><span class="p">}</span>
+</span><span id="__span-24-202"><a id="__codelineno-24-202" name="__codelineno-24-202" href="#__codelineno-24-202"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-24-203"><a id="__codelineno-24-203" name="__codelineno-24-203" href="#__codelineno-24-203"></a>
+</span><span id="__span-24-204"><a id="__codelineno-24-204" name="__codelineno-24-204" href="#__codelineno-24-204"></a><span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="o">!</span><span class="nx">hasRole</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-205"><a id="__codelineno-24-205" name="__codelineno-24-205" href="#__codelineno-24-205"></a><span class="w">            </span><span class="nx">c</span><span class="p">.</span><span class="nx">AbortWithStatusJSON</span><span class="p">(</span><span class="mi">403</span><span class="p">,</span><span class="w"> </span><span class="nx">gin</span><span class="p">.</span><span class="nx">H</span><span class="p">{</span><span class="s">"error"</span><span class="p">:</span><span class="w"> </span><span class="s">"Insufficient privileges"</span><span class="p">})</span>
+</span><span id="__span-24-206"><a id="__codelineno-24-206" name="__codelineno-24-206" href="#__codelineno-24-206"></a><span class="w">            </span><span class="k">return</span>
+</span><span id="__span-24-207"><a id="__codelineno-24-207" name="__codelineno-24-207" href="#__codelineno-24-207"></a><span class="w">        </span><span class="p">}</span>
+</span><span id="__span-24-208"><a id="__codelineno-24-208" name="__codelineno-24-208" href="#__codelineno-24-208"></a>
+</span><span id="__span-24-209"><a id="__codelineno-24-209" name="__codelineno-24-209" href="#__codelineno-24-209"></a><span class="w">        </span><span class="nx">c</span><span class="p">.</span><span class="nx">Next</span><span class="p">()</span>
+</span><span id="__span-24-210"><a id="__codelineno-24-210" name="__codelineno-24-210" href="#__codelineno-24-210"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-24-211"><a id="__codelineno-24-211" name="__codelineno-24-211" href="#__codelineno-24-211"></a><span class="p">}</span>
+</span><span id="__span-24-212"><a id="__codelineno-24-212" name="__codelineno-24-212" href="#__codelineno-24-212"></a>
+</span><span id="__span-24-213"><a id="__codelineno-24-213" name="__codelineno-24-213" href="#__codelineno-24-213"></a><span class="kd">func</span><span class="w"> </span><span class="nx">getCurrentUser</span><span class="p">(</span><span class="nx">c</span><span class="w"> </span><span class="o">*</span><span class="nx">gin</span><span class="p">.</span><span class="nx">Context</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="nx">UserIdentity</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-214"><a id="__codelineno-24-214" name="__codelineno-24-214" href="#__codelineno-24-214"></a><span class="w">    </span><span class="nx">sess</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">session</span><span class="p">.</span><span class="nx">Get</span><span class="p">(</span><span class="nx">c</span><span class="p">)</span>
+</span><span id="__span-24-215"><a id="__codelineno-24-215" name="__codelineno-24-215" href="#__codelineno-24-215"></a><span class="w">    </span><span class="nx">identity</span><span class="p">,</span><span class="w"> </span><span class="nx">ok</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">sess</span><span class="p">.</span><span class="nx">GetIdentity</span><span class="p">()</span>
+</span><span id="__span-24-216"><a id="__codelineno-24-216" name="__codelineno-24-216" href="#__codelineno-24-216"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="o">!</span><span class="nx">ok</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-217"><a id="__codelineno-24-217" name="__codelineno-24-217" href="#__codelineno-24-217"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">nil</span>
+</span><span id="__span-24-218"><a id="__codelineno-24-218" name="__codelineno-24-218" href="#__codelineno-24-218"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-24-219"><a id="__codelineno-24-219" name="__codelineno-24-219" href="#__codelineno-24-219"></a>
+</span><span id="__span-24-220"><a id="__codelineno-24-220" name="__codelineno-24-220" href="#__codelineno-24-220"></a><span class="w">    </span><span class="nx">user</span><span class="p">,</span><span class="w"> </span><span class="nx">ok</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">identity</span><span class="p">.(</span><span class="o">*</span><span class="nx">UserIdentity</span><span class="p">)</span>
+</span><span id="__span-24-221"><a id="__codelineno-24-221" name="__codelineno-24-221" href="#__codelineno-24-221"></a><span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="o">!</span><span class="nx">ok</span><span class="w"> </span><span class="p">{</span>
+</span><span id="__span-24-222"><a id="__codelineno-24-222" name="__codelineno-24-222" href="#__codelineno-24-222"></a><span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="kc">nil</span>
+</span><span id="__span-24-223"><a id="__codelineno-24-223" name="__codelineno-24-223" href="#__codelineno-24-223"></a><span class="w">    </span><span class="p">}</span>
+</span><span id="__span-24-224"><a id="__codelineno-24-224" name="__codelineno-24-224" href="#__codelineno-24-224"></a>
+</span><span id="__span-24-225"><a id="__codelineno-24-225" name="__codelineno-24-225" href="#__codelineno-24-225"></a><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">user</span>
+</span><span id="__span-24-226"><a id="__codelineno-24-226" name="__codelineno-24-226" href="#__codelineno-24-226"></a><span class="p">}</span>
 </span></code></pre></div>
 <h2 id="best-practices">Best Practices<a class="headerlink" href="#best-practices" title="Permanent link">&para;</a></h2>
 <h3 id="security-best-practices">Security Best Practices<a class="headerlink" href="#security-best-practices" title="Permanent link">&para;</a></h3>
@@ -5214,7 +5258,7 @@ is a no-op for the Redis backend.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 19:24:08 UTC">December 22, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 17:11:46 UTC">December 23, 2026</span>
   </span>
 
     
@@ -5224,7 +5268,7 @@ is a no-op for the Redis backend.</p>
     <span class="md-icon" title="Created">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M14.47 15.08 11 13V7h1.5v5.25l3.08 1.83c-.41.28-.79.62-1.11 1m-1.39 4.84c-.36.05-.71.08-1.08.08-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8c0 .37-.03.72-.08 1.08.69.1 1.33.32 1.92.64.1-.56.16-1.13.16-1.72 0-5.5-4.5-10-10-10S2 6.5 2 12s4.47 10 10 10c.59 0 1.16-.06 1.72-.16-.32-.59-.54-1.23-.64-1.92M18 15v3h-3v2h3v3h2v-3h3v-2h-3v-3z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 19:24:08 UTC">December 22, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 17:11:46 UTC">December 23, 2026</span>
   </span>
 
     
@@ -5297,7 +5341,7 @@ is a no-op for the Redis backend.</p>
       <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.top", "search.highlight", "search.share", "content.code.copy", "content.action.edit"], "search": "../../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      <script src="../../../assets/javascripts/bundle.d7400e89.min.js"></script>
       
     
   </body>

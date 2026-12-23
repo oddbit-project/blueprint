@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/images/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
     
     
       
@@ -33,7 +33,7 @@
       
     
     
-      <link rel="stylesheet" href="../../assets/stylesheets/main.484c7ddc.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
       
         
         <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
@@ -3288,10 +3288,16 @@ the same columns as its <code>db</code> tags (<code>Querier.CheckRecord</code>, 
 <li>SQL builders (Select, Insert, Update, Delete)</li>
 <li>Reading operations (FetchOne, Fetch, FetchRecord, FetchByKey, FetchWhere)</li>
 <li>Query execution (Exec, RawExec)</li>
-<li>Data modification (Insert, InsertAsync)</li>
+<li>Data modification (Insert, InsertAsync). InsertAsync does not wait for the insert, so an error found by the server is
+  not returned</li>
 <li>Record deletion (Delete, DeleteWhere, DeleteByKey)</li>
 <li>Record counting (Count, CountWhere)</li>
 </ul>
+<p>InsertAsync, RawExec, Select and the <code>Querier</code> write their arguments into the SQL text. Values that cannot be escaped are
+rejected with <code>gohan.ErrUnsafeValue</code>: structs other than <code>time.Time</code>, and types that are not strings and implement <code>error</code>
+or <code>fmt.Formatter</code>. A type that implements <code>fmt.Stringer</code>, or <code>driver.Valuer</code> returning an accepted value, can be used.
+Methods called directly on <code>client.Conn</code> do not have this check: do not pass them maps with untrusted keys, times with
+an untrusted zone name, or structs.</p>
 <h2 id="repository-differences-between-postgresql-and-clickhouse">Repository Differences between PostgreSQL and ClickHouse<a class="headerlink" href="#repository-differences-between-postgresql-and-clickhouse" title="Permanent link">&para;</a></h2>
 <p>The ClickHouse repository is mostly compatible with the PostgreSQL implementation, but there are some small differences:
 - INSERT...RETURNING is not supported;
@@ -3337,7 +3343,7 @@ the same columns as its <code>db</code> tags (<code>Querier.CheckRecord</code>, 
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="October 8, 2026 22:13:44 UTC">October 8, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 15:10:00 UTC">December 23, 2026</span>
   </span>
 
     
@@ -3420,7 +3426,7 @@ the same columns as its <code>db</code> tags (<code>Querier.CheckRecord</code>, 
       <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.top", "search.highlight", "search.share", "content.code.copy", "content.action.edit"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
       
     
   </body>
