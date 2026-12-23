@@ -354,9 +354,10 @@ func setupRoutes(server *httpserver.Server) {
     router.GET("/health", healthHandler)
     router.POST("/login", loginHandler)
     
-    // API routes with rate limiting
+    // API routes with rate limiting and authentication: a rate limit alone lets anyone call them
     api := server.Group("/api/v1")
     api.Use(RateLimitMiddleware(60)) // 60 requests per minute
+    api.Use(UserAuthMiddleware())
     {
         api.GET("/users", getUsersHandler)
         api.POST("/users", createUserHandler)

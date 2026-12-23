@@ -932,10 +932,13 @@ func dashboardHandler(c *gin.Context) {
     // Get flash message
     flashMessage, _ := sess.GetFlashString()
     
+    // CSRFProtection stores the token in the session
+    csrfToken, _ := sess.GetString("_csrf")
+    
     c.HTML(200, "dashboard.html", gin.H{
         "user": user,
         "flash": flashMessage,
-        "csrf_token": security.GenerateCSRFToken(c),
+        "csrf_token": csrfToken,
     })
 }
 

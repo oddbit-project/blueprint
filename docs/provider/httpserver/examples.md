@@ -327,7 +327,7 @@ func deleteUser(id string) error {
 func startWithGracefulShutdown(server *httpserver.Server, logger *log.Logger) {
     // Start server in goroutine
     go func() {
-        logger.Info("starting REST API server", "port", server.Config.Port)
+        logger.Info("starting REST API server", log.KV{"port": server.Config.Port})
         if err := server.Start(); err != nil {
             logger.Error(err, "server failed")
         }
@@ -360,6 +360,8 @@ package main
 
 import (
     "net/http"
+    "strings"
+
     "github.com/gin-gonic/gin"
     "github.com/oddbit-project/blueprint/provider/httpserver"
     "github.com/oddbit-project/blueprint/provider/httpserver/security"
@@ -367,6 +369,12 @@ import (
     "github.com/oddbit-project/blueprint/provider/kv"
     "github.com/oddbit-project/blueprint/log"
 )
+
+type User struct {
+    ID    int
+    Name  string
+    Email string
+}
 
 func main() {
     logger := log.New("web-app")
@@ -391,7 +399,7 @@ func main() {
     // Serve static files
     server.Route().Static("/static", "./static")
     
-    logger.Info("starting web application", "port", config.Port)
+    logger.Info("starting web application", log.KV{"port": config.Port})
     if err := server.Start(); err != nil {
         logger.Fatal(err, "server failed")
     }
@@ -448,7 +456,7 @@ func setupWebAppRoutes(server *httpserver.Server, sessionManager *session.Manage
 // Page handlers
 func homeHandler(c *gin.Context) {
     sess := session.Get(c)
-    isLoggedIn := sess.Has("user_id")
+    isLoggedIn := sess.HasIdentity()
     userName, _ := sess.GetString("user_name")
     
     c.HTML(http.StatusOK, "home.html", gin.H{
@@ -457,20 +465,20 @@ func homeHandler(c *gin.Context) {
         "loggedOut":  c.Query("logged_out") != "",
         "user":       userName,
         "flashMsg":   getFlashMessage(c),
-        "csrfToken":  security.GenerateCSRFToken(c),
+        "csrfToken":  csrfToken(c),
     })
 }
 
 func loginFormHandler(c *gin.Context) {
     sess := session.Get(c)
-    if sess.Has("user_id") {
+    if sess.HasIdentity() {
         c.Redirect(http.StatusFound, "/dashboard")
         return
     }
     
     c.HTML(http.StatusOK, "login.html", gin.H{
         "title":     "Login",
-        "csrfToken": security.GenerateCSRFToken(c),
+        "csrfToken": csrfToken(c),
         "flashMsg":  getFlashMessage(c),
     })
 }
@@ -498,7 +506,7 @@ func loginPostHandler(sessionManager *session.Manager) gin.HandlerFunc {
     
         // Create session
         sess := session.Get(c)
-        sess.Set("user_id", user.ID)
+        sess.SetIdentity(user.ID)
         sess.Set("user_name", user.Name)
         sess.Set("user_email", user.Email)
     
@@ -522,7 +530,7 @@ func logoutHandler(sessionManager *session.Manager) gin.HandlerFunc {
 func registerFormHandler(c *gin.Context) {
     c.HTML(http.StatusOK, "register.html", gin.H{
         "title":     "Register",
-        "csrfToken": security.GenerateCSRFToken(c),
+        "csrfToken": csrfToken(c),
         "flashMsg":  getFlashMessage(c),
     })
 }
@@ -548,7 +556,7 @@ func registerPostHandler(c *gin.Context) {
     }
     
     // Create user (implement your logic)
-    user, err := createWebUser(registerForm.Name, registerForm.Email, registerForm.Password)
+    _, err := createWebUser(registerForm.Name, registerForm.Email, registerForm.Password)
     if err != nil {
         setFlashMessage(c, "error", "Registration failed: "+err.Error())
         c.Redirect(http.StatusFound, "/register")
@@ -561,25 +569,29 @@ func registerPostHandler(c *gin.Context) {
 
 func dashboardHandler(c *gin.Context) {
     sess := session.Get(c)
+    userName, _ := sess.GetString("user_name")
+    userEmail, _ := sess.GetString("user_email")
     
     c.HTML(http.StatusOK, "dashboard.html", gin.H{
         "title":     "Dashboard",
-        "user":      sess.Get("user_name"),
-        "email":     sess.Get("user_email"),
+        "user":      userName,
+        "email":     userEmail,
         "flashMsg":  getFlashMessage(c),
-        "csrfToken": security.GenerateCSRFToken(c),
+        "csrfToken": csrfToken(c),
     })
 }
 
 func profileHandler(c *gin.Context) {
     sess := session.Get(c)
+    userName, _ := sess.GetString("user_name")
+    userEmail, _ := sess.GetString("user_email")
     
     c.HTML(http.StatusOK, "profile.html", gin.H{
         "title":     "Profile",
-        "user":      sess.Get("user_name"),
-        "email":     sess.Get("user_email"),
+        "user":      userName,
+        "email":     userEmail,
         "flashMsg":  getFlashMessage(c),
-        "csrfToken": security.GenerateCSRFToken(c),
+        "csrfToken": csrfToken(c),
     })
 }
 
@@ -596,7 +608,8 @@ func updateProfileHandler(c *gin.Context) {
     }
     
     sess := session.Get(c)
-    userID := sess.GetInt("user_id")
+    identity, _ := sess.GetIdentity()
+    userID := identity.(int)
     
     // Update user profile (implement your logic)
     err := updateWebUserProfile(userID, profileForm.Name, profileForm.Email)
@@ -618,7 +631,7 @@ func updateProfileHandler(c *gin.Context) {
 func authRequiredMiddleware() gin.HandlerFunc {
     return func(c *gin.Context) {
         sess := session.Get(c)
-        if !sess.Has("user_id") {
+        if !sess.HasIdentity() {
             setFlashMessage(c, "error", "Please log in to access this page")
             c.Redirect(http.StatusFound, "/login")
             c.Abort()
@@ -626,6 +639,13 @@ func authRequiredMiddleware() gin.HandlerFunc {
         }
         c.Next()
     }
+}
+
+// csrfToken returns the token that CSRFProtection stored in the session, and expects back from the form.
+// security.GenerateCSRFToken only creates a new value: it would be rejected
+func csrfToken(c *gin.Context) string {
+    token, _ := session.Get(c).GetString("_csrf")
+    return token
 }
 
 // Flash message helpers
@@ -673,6 +693,8 @@ Lightweight microservice with health checks, metrics, and monitoring endpoints.
 package main
 
 import (
+    "time"
+
     "github.com/gin-gonic/gin"
     "github.com/oddbit-project/blueprint/provider/httpserver"
     "github.com/oddbit-project/blueprint/provider/httpserver/auth"
@@ -704,7 +726,7 @@ func main() {
     setupMicroserviceMiddleware(server, logger)
     setupMicroserviceRoutes(server)
     
-    logger.Info("starting microservice", "port", config.Port)
+    logger.Info("starting microservice", log.KV{"port": config.Port})
     if err := server.Start(); err != nil {
         logger.Fatal(err, "server failed")
     }
