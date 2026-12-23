@@ -25,4 +25,5 @@ const (
 	ErrMissingOAuthTokenURL = utils.Error("OAuth token URL is required for OAuth authentication")
 	ErrMissingOAuthClientID = utils.Error("OAuth client ID is required for OAuth authentication")
 	ErrOAuthRequiresTLS     = utils.Error("OAuth authentication requires tlsEnable: the access token would be sent in cleartext")
+	ErrOAuthInsecureTokenURL = utils.Error("OAuth token URL must be an https URL: the client secret would be sent in cleartext")
 )

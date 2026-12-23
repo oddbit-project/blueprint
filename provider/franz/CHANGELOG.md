@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Breaking changes
+
+- `authType` `oauth` requires an `https` `oauthTokenUrl`, and refuses redirects to an `http` URL, because the client secret
+  is sent to it. An `http` URL now fails with `ErrOAuthInsecureTokenURL`. **If you used one, change it and rotate the
+  client secret** (#173).
+
 ## [v0.13.0] - 2026-12-22
 
 Requires Blueprint core v0.19.0.

@@ -792,7 +792,8 @@ cfg := &franz.BaseConfig{
 ```
 
 The provider gets access tokens from `OAuthTokenURL` with the client credentials grant, and sends only the access token
-to the broker. Use an `https` token URL: the client secret is sent to it.
+to the broker. The token URL must be an `https` URL, because the client secret is sent to it: otherwise `Validate()` fails
+with `ErrOAuthInsecureTokenURL`. A redirect to an `http` URL is refused too (#173).
 
 ## Record Builder
 
@@ -923,6 +924,7 @@ ErrNilHandler           // handler function is nil
 ErrNilContext           // context is nil
 ErrMissingAWSRegion     // AWS region is required for MSK IAM authentication
 ErrMissingOAuthTokenURL // OAuth token URL is required for OAuth authentication
+ErrOAuthInsecureTokenURL // OAuth token URL is not an https URL
 ErrMissingOAuthClientID // OAuth client ID is required for OAuth authentication
 ErrOAuthRequiresTLS     // OAuth authentication requires tlsEnable
 ```
