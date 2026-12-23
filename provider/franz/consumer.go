@@ -58,6 +58,7 @@ func NewConsumer(cfg *ConsumerConfig, logger *log.Logger) (*Consumer, error) {
 	} else {
 		logger = ConsumerLogger(logger, cfg.Topics, cfg.Group)
 	}
+	cfg.warnPlaintextPassword(logger)
 
 	return &Consumer{
 		client: client,

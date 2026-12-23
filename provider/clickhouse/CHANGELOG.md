@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.15.0] - 2026-12-23
+
+A security release. Works with the same core version as v0.14.0. Read [UPGRADING.md](../../UPGRADING.md) first.
+
+### Security
+
+- Map keys are escaped in `InsertAsync`, `RawExec`, `Select`, the `Querier`, and datasets built with `Prepared(true)`.
+  Before, a key could end its string literal and inject SQL. Values inserted with `Insert` or `InsertBatch` were not
+  affected. Calls made directly on `Client.Conn` are not covered: do not pass it maps with untrusted keys, or
+  times with an untrusted zone name.
+- In the same methods, values that clickhouse-go writes into the SQL without escaping are rejected with
+  `gohan.ErrUnsafeValue`: structs, and types that are not strings and implement `error` or `fmt.Formatter`.
+  A time whose zone name contains a quote or a backslash is sent in UTC, as the name is not escaped either.
+  `time.Time`, and types that implement `fmt.Stringer` or `driver.Valuer`, are still accepted, unless `Value` returns one
+  of the rejected values.
+
+### Breaking changes
+
+- `InsertAsync` returns an error for a struct value, such as a struct for a `Tuple` column, `clickhouse.Variant` or
+  `clickhouse.JSON`. Before, ClickHouse normally discarded the row and no error was returned. Use `Insert` for these
+  records.
+- A map key whose type is a string with an `Error` method is sent as the string itself, not as the text of `Error`.
+
 ## [v0.14.0] - 2026-12-22
 
 Requires Blueprint core v0.19.0 (uses `SqlDialect.EscapeBackslash`).

@@ -243,6 +243,12 @@ func main() {
 }
 ```
 
+### Replies
+
+If a message has a reply subject, `Subscribe` publishes an empty message to it after the handler returns `nil`. If the
+handler returns an error, no reply is sent and a requester times out (#176). To send data, publish it to `msg.Reply` in
+the handler: `Request` returns the first reply.
+
 ### Disconnecting
 
 `Disconnect` shuts the consumer down in this order:

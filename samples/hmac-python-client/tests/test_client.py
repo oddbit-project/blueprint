@@ -295,6 +295,24 @@ class TestHMACClient:
         assert kwargs['data'] == expected_body
     
     @patch('hmac_client.client.requests.Session.request')
+    def test_configured_timeout_is_applied(self, mock_request):
+        """Test that a request without a timeout uses the configured one."""
+        client = HMACClient("http://localhost:8080", "client1", "test-secret-key", timeout=7)
+        
+        client.get('/test')
+        client.post('/test', json={"data": "test"})
+        
+        assert [call[1]['timeout'] for call in mock_request.call_args_list] == [7, 7]
+    
+    @patch('hmac_client.client.requests.Session.request')
+    def test_explicit_timeout_wins(self, mock_request, client):
+        """Test that a timeout given to a request overrides the configured one."""
+        client.get('/test', timeout=3)
+        client.get('/test', timeout=None)
+        
+        assert [call[1]['timeout'] for call in mock_request.call_args_list] == [3, None]
+    
+    @patch('hmac_client.client.requests.Session.request')
     def test_http_methods(self, mock_request, client):
         """Test all HTTP method shortcuts."""
         mock_response = Mock()

@@ -44,23 +44,26 @@ const (
 
 ### CSRF Protection
 
-The request package includes CSRF protection utilities:
+The `security` package has a CSRF protection middleware. It keeps the token in the session, so it needs the session
+middleware before it:
 
 ```go
 import (
     "github.com/gin-gonic/gin"
-    "github.com/oddbit-project/blueprint/provider/httpserver/request"
+    "github.com/oddbit-project/blueprint/provider/httpserver/security"
+    "github.com/oddbit-project/blueprint/provider/httpserver/session"
 )
 
-func SetupRouter() *gin.Engine {
+func SetupRouter(sessionManager *session.Manager) *gin.Engine {
     router := gin.Default()
+    router.LoadHTMLGlob("templates/*")
     
-    // Add CSRF protection middleware
-    router.Use(request.CSRFMiddleware())
+    // Add the session middleware, then CSRF protection
+    router.Use(sessionManager.Middleware(), security.CSRFProtection())
     
-    // Generate CSRF token in handlers
+    // Read the CSRF token of the session in handlers
     router.GET("/form", func(c *gin.Context) {
-        csrfToken := request.GenerateCSRFToken(c)
+        csrfToken, _ := session.Get(c).GetString("_csrf")
         c.HTML(200, "form.html", gin.H{
             "csrfToken": csrfToken,
         })
@@ -94,6 +97,26 @@ fetch('/api/data', {
     body: JSON.stringify(data)
 });
 ```
+
+### Uploaded Files
+
+Large uploads (over 32 MB by default) are stored in temporary files. Servers created with `NewServer` or `NewRouter`
+delete them when the request ends. A handler can read an upload, save it with `SaveUploadedFile` or send it elsewhere as
+usual. To process it in the background, save it first: the uploaded file cannot be opened after the handler returns.
+
+`HTTPLogMiddleware` and `CSRFProtection` delete them too, but only for the middleware and handlers that run after them.
+On a gin router that you create yourself, register the cleanup first:
+
+```go
+router := gin.New()
+router.Use(func(c *gin.Context) {
+    defer request.RemoveMultipartFiles(c)
+    c.Next()
+})
+```
+
+If a handler parses the form on a copy of the request, for example behind `http.StripPrefix`, it must call
+`RemoveAll` on the `MultipartForm` of that copy.
 
 ## Response Utilities
 
@@ -279,9 +302,15 @@ All response helpers automatically log events with appropriate levels:
 package main
 
 import (
+    "log"
+    "strconv"
+
     "github.com/gin-gonic/gin"
+    "github.com/oddbit-project/blueprint/provider/httpserver/auth"
     "github.com/oddbit-project/blueprint/provider/httpserver/request"
     "github.com/oddbit-project/blueprint/provider/httpserver/response"
+    "github.com/oddbit-project/blueprint/provider/httpserver/security"
+    "github.com/oddbit-project/blueprint/provider/httpserver/session"
 )
 
 type User struct {
@@ -291,15 +320,27 @@ type User struct {
 }
 
 func main() {
-    router := gin.Default()
+    sessionManager, err := session.NewManager(session.NewConfig())
+    if err != nil {
+        log.Fatal(err)
+    }
+    defer sessionManager.Shutdown()
     
-    // Add CSRF protection
-    router.Use(request.CSRFMiddleware())
+    router := gin.Default()
+    router.LoadHTMLGlob("templates/*")
+    
+    // Add CSRF protection, which needs the session
+    router.Use(sessionManager.Middleware(), security.CSRFProtection())
     
     // Routes
-    router.GET("/users/:id", getUserHandler)
-    router.POST("/users", createUserHandler)
     router.GET("/form", formHandler)
+    
+    // CSRF protection does not identify the user: these routes also need a login. The login handler, not shown here,
+    // calls SetIdentity on the session. Every logged-in user can call them; check the role too if only some may
+    users := router.Group("/users")
+    users.Use(auth.AuthMiddleware(auth.NewAuthSession(&User{})))
+    users.GET("/:id", getUserHandler)
+    users.POST("", createUserHandler)
     
     router.Run(":8080")
 }
@@ -351,21 +392,21 @@ func createUserHandler(c *gin.Context) {
             Data:    createdUser,
         })
     } else {
-        c.Redirect(302, "/users/"+string(createdUser.ID))
+        c.Redirect(302, "/users/"+strconv.Itoa(createdUser.ID))
     }
 }
 
 func formHandler(c *gin.Context) {
-    csrfToken := request.GenerateCSRFToken(c)
+    csrfToken, _ := session.Get(c).GetString("_csrf")
     c.HTML(200, "form.html", gin.H{
         "csrfToken": csrfToken,
     })
 }
 
 // Helper functions (implement as needed)
-func findUserByID(id string) (*User, error) { /* ... */ }
-func checkUserExists(email string) bool { /* ... */ }
-func createUser(user User) (*User, error) { /* ... */ }
+func findUserByID(id string) (*User, error) { return &User{ID: 1}, nil }
+func checkUserExists(email string) bool { return false }
+func createUser(user User) (*User, error) { return &user, nil }
 ```
 
 ## Request Validation

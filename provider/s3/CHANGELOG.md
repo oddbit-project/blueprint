@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.15.0] - 2026-12-23
+
+A security release. Works with the same core version as v0.14.0. Read [UPGRADING.md](../../UPGRADING.md) first.
+
+### Security
+
+- Uploads and copies fail with the new `ErrInvalidMetadata` if a `Metadata` name would be sent as another header, such as
+  `x-amz-acl` or `x-amz-grant-read`. Before, a user who could choose metadata names could change the access to the object,
+  and on copies also its encryption, lock, storage class or content type.
+
+### Breaking changes
+
+- Copies no longer accept headers such as `Content-Type` in `Metadata`. Use the options of `ObjectOptions`, such as
+  `ContentType`.
+- Uploads and copies no longer accept `x-amz-acl` and `x-amz-grant-*` in `Metadata`, and there is no option to replace them.
+  Use a bucket policy.
+
 ## [v0.14.0] - 2026-12-23
 
 Requires Blueprint core v0.15.0 or later.

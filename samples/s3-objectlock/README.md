@@ -24,7 +24,8 @@ Then run:
 go run ./samples/s3-objectlock
 ```
 
-Flags: `-endpoint`, `-region`, `-access-key`, `-secret-key`, `-ssl` (defaults target the MinIO above).
+Flags: `-endpoint`, `-region`, `-access-key`, `-ssl`. The secret key is read from `S3_SECRET_KEY`. The defaults target
+the MinIO above.
 
 ## Notes
 

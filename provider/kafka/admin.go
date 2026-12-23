@@ -78,6 +78,7 @@ func NewAdmin(cfg *AdminConfig, logger *log.Logger) (*Admin, error) {
 		// add kafka context
 		AdminLogger(logger, cfg.Brokers)
 	}
+	warnPlaintextPassword(logger, cfg.AuthType, cfg.TLSEnable)
 
 	return &Admin{
 		broker: cfg.Brokers,

@@ -209,6 +209,11 @@ func main() {
 	defer limiter.Shutdown()
 
 	router := gin.New()
+	// gin trusts X-Forwarded-For from every peer by default, which lets clients bypass per-IP limits;
+	// behind a reverse proxy, pass its addresses instead of nil
+	if err := router.SetTrustedProxies(nil); err != nil {
+		panic(err)
+	}
 	router.POST("/login", rateLimit(limiter), func(c *gin.Context) {
 		c.Status(http.StatusOK)
 	})

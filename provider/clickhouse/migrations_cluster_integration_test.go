@@ -71,7 +71,7 @@ type ClickhouseClusterMigrationTestSuite struct {
 }
 
 func (s *ClickhouseClusterMigrationTestSuite) startNode(alias, shard, keeper string) *Client {
-	ctr, err := testcontainers.Run(s.ctx, "clickhouse/clickhouse-server:latest",
+	ctr, err := testcontainers.Run(s.ctx, testClickhouseImage,
 		testcontainers.WithExposedPorts("9000/tcp", "8123/tcp"),
 		testcontainers.WithEnv(map[string]string{
 			"CLICKHOUSE_USER":                      "default",

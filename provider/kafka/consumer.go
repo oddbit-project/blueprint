@@ -40,7 +40,7 @@ type ConsumerOptions struct {
 	ReadBackoffMin         uint     `json:"readBackoffMin"`         // ReadBackoffMin in milliseconds, default 100
 	ReadBackoffMax         uint     `json:"readBackoffMax"`         // ReadBackoffMax in milliseconds, default 1000 (1s)
 	MaxAttempts            uint     `json:"maxAttempts"`            // MaxAttempts default 3
-	IsolationLevel         string   `json:"isolationLevel"`         // IsolationLevel "uncommitted" or "committed", default "committed"
+	IsolationLevel         string   `json:"isolationLevel"`         // IsolationLevel "uncommitted" or "committed", default "uncommitted"
 }
 
 type ConsumerConfig struct {
@@ -260,6 +260,7 @@ func NewConsumer(cfg *ConsumerConfig, logger *log.Logger) (*Consumer, error) {
 		// add kafka context
 		ConsumerLogger(logger, cfg.Topic, cfg.Group)
 	}
+	warnPlaintextPassword(logger, cfg.AuthType, cfg.TLSEnable)
 
 	return &Consumer{
 		config:  cfgReader,

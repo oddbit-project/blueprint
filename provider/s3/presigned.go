@@ -72,16 +72,13 @@ func presignHeaders(opts minio.PutObjectOptions) (http.Header, error) {
 		return nil, fmt.Errorf("%w: tags", ErrInvalidPresignOptions)
 	}
 
-	const prefix = "X-Amz-Meta-"
 	for k, v := range metadata {
 		name := http.CanonicalHeaderKey(k)
-		// a header name on its own, such as Content-Type or X-Amz-Acl, would not be stored as metadata
-		_, reserved := (minio.PutObjectOptions{UserMetadata: map[string]string{k: v}}).Header()[name]
-		if !strings.HasPrefix(name, prefix) {
-			if reserved {
+		if !strings.HasPrefix(name, metadataPrefix) {
+			if isReservedMetadata(k) {
 				return nil, fmt.Errorf("%w: metadata name %q", ErrInvalidPresignOptions, k)
 			}
-			name = prefix + k
+			name = metadataPrefix + k
 		}
 		if strings.ContainsFunc(k+v, unicode.IsControl) {
 			return nil, fmt.Errorf("%w: metadata %q", ErrInvalidPresignOptions, k)
@@ -101,7 +98,7 @@ func (b *Bucket) PresignPutObjectHeaders(ctx context.Context, objectName string,
 
 	var putOpts minio.PutObjectOptions
 	if err := b.applyMinIOPutOptions(&putOpts, opts); err != nil {
-		if errors.Is(err, ErrInvalidTags) {
+		if errors.Is(err, ErrInvalidTags) || errors.Is(err, ErrInvalidMetadata) {
 			err = fmt.Errorf("%w: %w", ErrInvalidPresignOptions, err)
 		}
 		return "", nil, err

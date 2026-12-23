@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/oddbit-project/blueprint/provider/httpserver/response"
 	"golang.org/x/time/rate"
+	"net/netip"
 	"sync"
 	"time"
 )
@@ -51,8 +52,30 @@ func NewClientRateLimiter(r rate.Limit, b int) *ClientRateLimiter {
 	return rl
 }
 
-// GetLimiter returns a rate limiter for the specified IP address
+// nat64Prefix and nat64LocalPrefix have the IPv6 addresses that stand for IPv4 clients (RFC 6052 and RFC 8215)
+var (
+	nat64Prefix      = netip.MustParsePrefix("64:ff9b::/96")
+	nat64LocalPrefix = netip.MustParsePrefix("64:ff9b:1::/48")
+)
+
+// clientKey returns the /64 network of an IPv6 address, as a client usually controls all its addresses, and other
+// values unchanged
+func clientKey(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	addr = addr.Unmap()
+	if addr.Is4() || nat64Prefix.Contains(addr) || nat64LocalPrefix.Contains(addr) {
+		return addr.String()
+	}
+	return netip.PrefixFrom(addr.WithZone(""), 64).Masked().String()
+}
+
+// GetLimiter returns a rate limiter for the specified IP address. IPv6 addresses in the same /64 network share one
 func (rl *ClientRateLimiter) GetLimiter(ip string) *rate.Limiter {
+	ip = clientKey(ip)
+
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 

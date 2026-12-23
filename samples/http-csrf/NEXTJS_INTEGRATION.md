@@ -56,7 +56,7 @@ func main() {
 	// Setup sessions
 	sessionConfig := session.NewConfig()
 	sessionConfig.Secure = false // Set to true in production with HTTPS
-	sessionConfig.SameSite = http.SameSiteLaxMode // Important for cross-origin
+	sessionConfig.SameSite = int(http.SameSiteLaxMode) // Important for cross-origin
 	server.UseSession(sessionConfig, nil, logger)
 
 	// CORS middleware for Next.js integration
@@ -87,8 +87,10 @@ func main() {
 		})
 	})
 
-	// Protected API endpoints
+	// API endpoints for logged-in users. CSRF protection alone does not identify the user.
+	// Every logged-in user can call them; check the role too if only some users may
 	api := server.Route().Group("/api")
+	api.Use(requireLogin)
 	{
 		api.POST("/users", createUser)
 		api.PUT("/users/:id", updateUser)
@@ -97,6 +99,16 @@ func main() {
 	}
 
 	server.Start()
+}
+
+// requireLogin rejects requests without a login. Your login handler must call
+// session.Get(c).SetIdentity(user) and then Regenerate on the session manager
+func requireLogin(c *gin.Context) {
+	if sess := session.Get(c); sess == nil || !sess.HasIdentity() {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "Login required"})
+		return
+	}
+	c.Next()
 }
 
 func createUser(c *gin.Context) {

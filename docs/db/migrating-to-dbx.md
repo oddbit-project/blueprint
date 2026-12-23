@@ -194,7 +194,7 @@ and a slice value is compared with `=`, not expanded to `IN` (goqu's `Eq` expand
 | `repo.InsertReturning(rec, []string{"id"}, &id)` | `sqlStr, args, err := gohan.Insert(repo.Table()).Rows(rec).Returning("id").Build(q.Dialect())`, then `id, err := q.QueryInt64(ctx, sqlStr, args...)` |
 | `SqlInsert().OnConflict(goqu.DoNothing())` | `inserted, err := repo.InsertIgnore(ctx, rec, conflictCols...)` |
 | `SqlInsert().OnConflict(goqu.DoUpdate(...))` | `repo.Upsert(ctx, rec, conflict, update...)` / `repo.UpsertReturning(ctx, rec, conflict, update...)` |
-| ClickHouse `repo.InsertAsync(rec)` | no equivalent; call `chClient.Conn.AsyncInsert` directly |
+| ClickHouse `repo.InsertAsync(rec)` | no equivalent; keep using `InsertAsync`, which escapes the values. `chClient.Conn.AsyncInsert` does not escape map keys or structs |
 
 ### Updates
 
