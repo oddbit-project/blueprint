@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+
+- The temporary files of multipart uploads are deleted when the request ends. Before, they stayed on disk, also when
+  `CSRFProtection` rejected the request, so a client without an account could fill the disk. Delete the files that
+  earlier versions left in the temporary directory (`multipart-*`).
+
+### Added
+
+- `request.RemoveMultipartFiles`, for gin routers that do not use `NewServer` or `NewRouter`.
+
+### Breaking changes
+
+- An uploaded file can no longer be opened after the request ends, for example in a goroutine started by the handler.
+  Copy or open it before the handler returns. On a gin router that you create yourself, this also applies to
+  middleware registered before `HTTPLogMiddleware` or `CSRFProtection`.
+
 ## [v0.14.0] - 2026-12-22
 
 Requires Blueprint core v0.20.0, `provider/htpasswd` v0.12.0 and `provider/jwtprovider` v0.13.0, which carry security

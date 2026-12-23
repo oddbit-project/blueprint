@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/oddbit-project/blueprint/provider/httpserver/request"
 	"github.com/oddbit-project/blueprint/provider/httpserver/response"
 	"github.com/oddbit-project/blueprint/provider/httpserver/session"
 	"strings"
@@ -113,7 +114,8 @@ func SecurityMiddleware(config *SecurityConfig) gin.HandlerFunc {
 	}
 }
 
-// CSRFProtection implements CSRF protection middleware
+// CSRFProtection implements CSRF protection middleware. It parses the form if the request has no X-CSRF-Token header, and
+// deletes the temporary files of uploads before it returns
 func CSRFProtection() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Skip CSRF check for GET, HEAD, OPTIONS
@@ -132,6 +134,8 @@ func CSRFProtection() gin.HandlerFunc {
 			c.Next()
 			return
 		}
+
+		defer request.RemoveMultipartFiles(c)
 
 		// get session
 		sess := session.Get(c)

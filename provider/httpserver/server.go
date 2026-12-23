@@ -15,6 +15,7 @@ import (
 	"github.com/oddbit-project/blueprint/log/writer"
 	"github.com/oddbit-project/blueprint/provider/httpserver/auth"
 	httplog "github.com/oddbit-project/blueprint/provider/httpserver/log"
+	"github.com/oddbit-project/blueprint/provider/httpserver/request"
 	tlsProvider "github.com/oddbit-project/blueprint/provider/tls"
 	"github.com/oddbit-project/blueprint/utils"
 )
@@ -116,6 +117,12 @@ func NewRouter(serverName string, debug bool, logger *log.Logger) *gin.Engine {
 	if logger != nil {
 		// Use our structured logging middleware
 		router.Use(httplog.HTTPLogMiddleware(logger))
+	} else {
+		// HTTPLogMiddleware does this too
+		router.Use(func(c *gin.Context) {
+			defer request.RemoveMultipartFiles(c)
+			c.Next()
+		})
 	}
 
 	// Still include recovery middleware

@@ -95,6 +95,25 @@ fetch('/api/data', {
 });
 ```
 
+### Uploaded Files
+
+Large uploads (over 32 MB by default) are stored in temporary files. Servers created with `NewServer` or `NewRouter`
+delete them when the request ends, so copy or open an uploaded file before the handler returns.
+
+`HTTPLogMiddleware` and `CSRFProtection` delete them too, but only for the middleware and handlers that run after them.
+On a gin router that you create yourself, register the cleanup first:
+
+```go
+router := gin.New()
+router.Use(func(c *gin.Context) {
+    defer request.RemoveMultipartFiles(c)
+    c.Next()
+})
+```
+
+If a handler parses the form on a copy of the request, for example behind `http.StripPrefix`, it must call
+`RemoveAll` on the `MultipartForm` of that copy.
+
 ## Response Utilities
 
 Blueprint provides standardized response helpers that automatically detect request type and format responses appropriately.
