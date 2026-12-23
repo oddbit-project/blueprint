@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.11.0] - 2026-12-23
+
+Requires Blueprint core v0.12.0 or later.
+
+### Security
+
+- **github.com/doug-martin/goqu/v9**: upgraded from v9.19.0 to v9.27.1, which renders nested datasets with the dialect of
+  the enclosing query. Before, they were rendered with their own, whose escaping can be wrong for the database.
+
 ### Breaking changes
 
 - Requires Go 1.27.5 (was 1.26.5), whose standard library fixes CVE-2026-97044, CVE-2026-97047,
