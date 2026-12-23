@@ -317,7 +317,9 @@ func (d *DatabaseRevocationBackend) IsTokenRevoked(tokenID string) bool {
 	var count int
 	err := d.db.QueryRow("SELECT COUNT(*) FROM revoked_tokens WHERE token_id = ? AND expires_at > ?",
         tokenID, time.Now()).Scan(&count)
-	return err == nil && count > 0
+	// reject the token if the database fails. RevocationManager.RevokeToken calls this method first, so during a
+	// failure it returns ErrTokenAlreadyRevoked without storing the revocation: revoke the token again afterwards
+	return err != nil || count > 0
 }
 
 // Implement other RevocationBackend methods, including TrackUserToken and GetUserTokens, which TrackUserTokens and
