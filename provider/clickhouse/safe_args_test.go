@@ -243,7 +243,7 @@ func TestSafeArgsValues(t *testing.T) {
 	tests := map[string]struct{ arg, expected any }{
 		"string":                {"a'b", "a'b"},
 		"string pointer":        {&text, "a"},
-		"bytes":                 {[]byte("a"), []byte("a")},
+		"bytes":                 {[]byte("a"), plainBytes("a")},
 		"nil slice":             {[]string(nil), []string(nil)},
 		"nil map":               {map[string]string(nil), &safeMap{}},
 		"nil pointer":           {(*string)(nil), (*string)(nil)},
@@ -275,6 +275,67 @@ func TestSafeArgsValues(t *testing.T) {
 
 	_, err = safeArgs([]any{[]stringMap{"a"}})
 	assert.ErrorIs(t, err, gohan.ErrUnsafeValue)
+}
+
+type namedFloat float32
+
+type stringerFloat float64
+
+func (stringerFloat) String() string { return "text" }
+
+type floatValuer float64
+
+func (v floatValuer) Value() (sqldriver.Value, error) { return float64(v), nil }
+
+// TestIssue194DriverFormats checks the values that newer versions of clickhouse-go write in another way
+func TestIssue194DriverFormats(t *testing.T) {
+	amount := 0.29
+	duration := 90 * time.Minute
+	big1 := big.NewInt(1)
+
+	tests := map[string]struct{ arg, expected any }{
+		"float64":              {amount, plainFloat{amount}},
+		"float32":              {float32(0.29), plainFloat{float32(0.29)}},
+		"float pointer":        {&amount, plainFloat{amount}},
+		"nil float pointer":    {(*float64)(nil), (*float64)(nil)},
+		"named float":          {namedFloat(0.29), plainFloat{namedFloat(0.29)}},
+		"float with String":    {stringerFloat(1), stringerFloat(1)},
+		"Valuer":               {floatValuer(amount), plainFloat{amount}},
+		"float slice":          {[]float64{amount}, []any{plainFloat{amount}}},
+		"float array":          {[1]float32{0.5}, []any{plainFloat{float32(0.5)}}},
+		"nested float slice":   {[][]float64{{amount}}, []any{[]any{plainFloat{amount}}}},
+		"float map value":      {map[string]float64{"a": amount}, &safeMap{{"a", plainFloat{amount}}}},
+		"float map key":        {map[float64]int{amount: 1}, &safeMap{{plainFloat{amount}, 1}}},
+		"float in GroupSet":    {clickhouse.GroupSet{Value: []any{amount}}, clickhouse.GroupSet{Value: []any{plainFloat{amount}}}},
+		"float in ArraySet":    {clickhouse.ArraySet{amount}, clickhouse.ArraySet{plainFloat{amount}}},
+		"Named float":          {clickhouse.Named("p", amount), clickhouse.Named("p", plainFloat{amount})},
+		"nil Valuer pointer":   {(*uuid.UUID)(nil), nil},
+		"nil sql.Null pointer": {(*sql.NullFloat64)(nil), nil},
+		"Named nil Valuer":     {clickhouse.Named("p", (*uuid.UUID)(nil)), clickhouse.Named("p", nil)},
+		"nil bytes":            {[]byte(nil), plainBytes(nil)},
+		"bytes slice":          {[][]byte{{1}}, []any{plainBytes{1}}},
+		"duration":             {duration, "1h30m0s"},
+		"duration pointer":     {&duration, "1h30m0s"},
+		"nil duration pointer": {(*time.Duration)(nil), nil},
+		"duration slice":       {[]time.Duration{duration}, []any{"1h30m0s"}},
+		"big.Int":              {big1, "1"},
+		"nil big.Int":          {(*big.Int)(nil), nil},
+		"big.Int slice":        {[]*big.Int{big1, nil}, []any{"1", nil}},
+		"integer slice":        {[]int{1}, []int{1}},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			args, err := safeArgs([]any{tt.arg})
+			require.NoError(t, err)
+			assert.Equal(t, []any{tt.expected}, args)
+		})
+	}
+
+	for value, expected := range map[any]string{
+		0.29: "0.29", float32(0.29): "0.29", 1.0: "1", 1e21: "1e+21", namedFloat(0.5): "0.5",
+	} {
+		assert.Equal(t, expected, fmt.Sprint(plainFloat{value})) // as clickhouse-go formats a type it does not know
+	}
 }
 
 func TestSafeArgsKeepsNamedDate(t *testing.T) {

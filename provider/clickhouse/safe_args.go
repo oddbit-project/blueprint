@@ -6,6 +6,7 @@ package clickhouse
 import (
 	"database/sql/driver"
 	"fmt"
+	"math/big"
 	"reflect"
 	"strings"
 	"time"
@@ -20,18 +21,29 @@ var (
 	stringerType  = reflect.TypeFor[fmt.Stringer]()
 	errorType     = reflect.TypeFor[error]()
 	formatterType = reflect.TypeFor[fmt.Formatter]()
+	durationType  = reflect.TypeFor[time.Duration]()
+	valuerType    = reflect.TypeFor[driver.Valuer]()
 
 	orderedMapType         = reflect.TypeFor[column.OrderedMap]()
 	iterableOrderedMapType = reflect.TypeFor[column.IterableOrderedMap]()
 )
 
-// safeMap is a map that clickhouse-go formats with escaped keys, which it does not do for a Go map
+// safeMap is a map that clickhouse-go formats with escaped keys, which older versions do not do for a Go map
 type safeMap []safeMapEntry
 
 type safeMapEntry struct{ key, value any }
 
 // safeMapBool is a boolean key of a Go map: clickhouse-go formats it as true or false, but a bool as 1 or 0
 type safeMapBool bool
+
+// plainFloat is a float that clickhouse-go formats as a plain number. It casts a float to Float64, and ClickHouse then
+// truncates it in a Decimal column: 0.29 is stored as 0.28
+type plainFloat struct{ value any }
+
+func (f plainFloat) Format(s fmt.State, _ rune) { _, _ = fmt.Fprint(s, f.value) }
+
+// plainBytes is a []byte that clickhouse-go formats as an array of numbers, and not as a string
+type plainBytes []byte
 
 type safeMapIterator struct {
 	entries safeMap
@@ -83,6 +95,10 @@ func safeArgs(args []any) ([]any, error) {
 func safeArg(arg any) (any, error) {
 	value := arg
 	if valuer, ok := arg.(driver.Valuer); ok {
+		// as in database/sql: a nil pointer is NULL if Value() has a value receiver, as calling it would panic
+		if rv := reflect.ValueOf(arg); rv.Kind() == reflect.Pointer && rv.IsNil() && rv.Type().Elem().Implements(valuerType) {
+			return nil, nil
+		}
 		var err error
 		if value, err = valuer.Value(); err != nil {
 			return nil, err
@@ -106,7 +122,8 @@ func safeArg(arg any) (any, error) {
 	return stringer.String(), nil
 }
 
-// safeTime returns t in UTC if clickhouse-go, which does not escape the name of the location, cannot format it safely
+// safeTime returns t in UTC if clickhouse-go cannot format the name of its location: it returns an error for such a name,
+// and older versions write it without escaping
 func safeTime(t time.Time) time.Time {
 	if strings.ContainsAny(t.Location().String(), `'\`) {
 		return t.UTC()
@@ -142,6 +159,21 @@ func safeValue(v any) (any, error) {
 	case clickhouse.ArraySet:
 		values, err := safeSlice(reflect.ValueOf(v))
 		return clickhouse.ArraySet(values), err
+	case []byte:
+		return plainBytes(v), nil
+	// clickhouse-go formats these two as a Time and as a wide integer, and not with String()
+	case time.Duration:
+		return v.String(), nil
+	case *time.Duration:
+		if v == nil {
+			return nil, nil
+		}
+		return v.String(), nil
+	case *big.Int:
+		if v == nil {
+			return nil, nil
+		}
+		return v.String(), nil
 	case fmt.Stringer:
 		return v, nil
 	case column.OrderedMap:
@@ -174,7 +206,7 @@ func safeValue(v any) (any, error) {
 		}
 		return safeValue(rv.Elem().Interface())
 	case reflect.Slice, reflect.Array:
-		if isPlainType(rv.Type().Elem()) {
+		if elem := rv.Type().Elem(); isPlainType(elem) && !isFloat(elem) && elem != durationType {
 			return v, nil
 		}
 		return safeSlice(rv)
@@ -196,7 +228,14 @@ func safeValue(v any) (any, error) {
 	if !isPlainType(rv.Type()) {
 		return nil, fmt.Errorf("%w: %T", gohan.ErrUnsafeValue, v)
 	}
+	if isFloat(rv.Type()) {
+		return plainFloat{v}, nil
+	}
 	return v, nil
+}
+
+func isFloat(t reflect.Type) bool {
+	return t.Kind() == reflect.Float32 || t.Kind() == reflect.Float64
 }
 
 func safeSlice(rv reflect.Value) ([]any, error) {
