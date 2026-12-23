@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.12.1] - 2026-12-23
+
 ### Security
 
 - `NewClient` logs a warning when a password is used with protocol `tcp` and no `tlsEnable`, because it is then sent in

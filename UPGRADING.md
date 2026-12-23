@@ -61,3 +61,17 @@ types that are not strings and implement `error` or `fmt.Formatter`. Use `Insert
 **Uploads and copies reject metadata names that S3 reads as other headers** with `ErrInvalidMetadata`, such as `Content-Type` or
 `x-amz-acl`. If a copy sets `Metadata["Content-Type"]`, use the `ContentType` option. There is no option for ACLs or website
 redirects: use a bucket policy instead of `x-amz-acl` and `x-amz-grant-*`.
+
+### provider/franz v0.14.0
+
+**`oauthTokenUrl` must use `https`.** An `http` URL fails with `ErrOAuthInsecureTokenURL`, and redirects to one are refused. If you
+used an `http` URL, change it and rotate the client secret, which was sent in plaintext.
+
+### provider/nats v0.13.0
+
+**`Consumer.Subscribe` sends no reply when the handler returns an error.** The requester now times out, instead of taking an empty
+reply for a success. To report a failure at once, publish a reply in the handler.
+
+### provider/metrics v0.10.0 and provider/smtp v0.12.0
+
+Both require Go 1.27.5.
