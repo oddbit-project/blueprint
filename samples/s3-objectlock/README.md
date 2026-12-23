@@ -13,7 +13,7 @@ Demonstrates the S3 provider's Object Lock features:
 Object Lock requires an object-lock-enabled bucket, so the example creates one. Start a local MinIO:
 
 ```bash
-docker run -p 9000:9000 \
+docker run -p 127.0.0.1:9000:9000 \
     -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
     ghcr.io/blackshieldpt/minio:0.20260717.120751 server /data
 ```

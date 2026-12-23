@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"syscall"
 	"time"
 
@@ -115,7 +114,7 @@ func createServer(hmacProvider *hmacprovider.HMACProvider, logger *log.Logger) (
 	router.Use(security.CORSMiddleware(cfg))
 
 	// Setup routes
-	setupRoutes(router, hmacProvider, logger)
+	setupRoutes(router, hmacProvider)
 
 	// Create server
 	server := &http.Server{
@@ -126,13 +125,12 @@ func createServer(hmacProvider *hmacprovider.HMACProvider, logger *log.Logger) (
 	return server, nil
 }
 
-func setupRoutes(router *gin.Engine, hmacProvider *hmacprovider.HMACProvider, logger *log.Logger) {
+func setupRoutes(router *gin.Engine, hmacProvider *hmacprovider.HMACProvider) {
 	// Public endpoints (no authentication)
 	public := router.Group("/api/public")
 	{
 		public.GET("/health", healthHandler)
 		public.GET("/info", infoHandler)
-		public.POST("/sign", signHandler(hmacProvider, logger))
 	}
 
 	// Protected endpoints (HMAC authentication required)
@@ -190,7 +188,6 @@ func infoHandler(c *gin.Context) {
 			"public": []string{
 				"GET /api/public/health",
 				"GET /api/public/info",
-				"POST /api/public/sign",
 			},
 			"protected": []string{
 				"GET /api/protected/profile",
@@ -206,36 +203,6 @@ func infoHandler(c *gin.Context) {
 			},
 		},
 	})
-}
-
-func signHandler(hmacProvider *hmacprovider.HMACProvider, logger *log.Logger) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		var request struct {
-			Data string `json:"data" binding:"required"`
-		}
-
-		if err := c.ShouldBindJSON(&request); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-			return
-		}
-
-		// Sign the data
-		hash, timestamp, nonce, err := hmacProvider.Sign256(HMACKeyId,
-			strings.NewReader(request.Data),
-		)
-		if err != nil {
-			logger.Error(err, "Failed to sign data")
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to sign data"})
-			return
-		}
-
-		c.JSON(http.StatusOK, gin.H{
-			"hash":      hash,
-			"timestamp": timestamp,
-			"nonce":     nonce,
-			"message":   "Data signed successfully",
-		})
-	}
 }
 
 // Protected endpoint handlers

@@ -264,7 +264,7 @@ the `db` methods returned only an error.
 | Sort | `SortFields` map, applied in Go map order (unstable) | `Sort` list (`[{"field": ..., "order": ...}]`) in the order given, or `SortFields` in alias order; not both; a repeated field is rejected |
 | Default direction | descending | descending (unchanged) |
 | Tiebreaker | none | `WithTiebreaker(cols...)` appends a unique key, ascending, so equal sort values keep a stable order across pages |
-| Row cap | `Limit == 0` returns every row | a new grid caps `Limit` at `dbx.DefaultMaxLimit` (1000): `Limit == 0` or a larger `Limit` returns at most 1000 rows. `WithMaxLimit(n)` changes the cap; `WithMaxLimit(0)` removes it |
+| Row cap | same; before core v0.21.0, `Limit == 0` returned every row | a new grid caps `Limit` at `dbx.DefaultMaxLimit` (1000): `Limit == 0` or a larger `Limit` returns at most 1000 rows. `WithMaxLimit(n)` changes the cap; `WithMaxLimit(0)` removes it |
 | Offset/limit range | unchecked | above `math.MaxInt64` is a `GridError`; `GridQuery.Page` saturates instead of overflowing |
 | Search wildcards | `%` and `_` in the search text are wildcards | `%` and `_` match literally |
 | Case-insensitive search | not available (`LIKE` only) | `WithCaseInsensitiveSearch()`: `ILIKE` on PostgreSQL and ClickHouse, `LIKE` on SQLite (whose `LIKE` already ignores ASCII case) |

@@ -51,8 +51,7 @@ You need a running etcd server. Choose one of the following options:
 ```bash
 # Single node etcd
 docker run -d --name etcd \
-  -p 2379:2379 \
-  -p 2380:2380 \
+  -p 127.0.0.1:2379:2379 \
   quay.io/coreos/etcd:v3.5.0 \
   /usr/local/bin/etcd \
   --name s1 \
@@ -75,8 +74,7 @@ services:
     image: quay.io/coreos/etcd:v3.5.0
     container_name: etcd
     ports:
-      - "2379:2379"
-      - "2380:2380"
+      - "127.0.0.1:2379:2379"
     environment:
       ETCD_NAME: s1
       ETCD_DATA_DIR: /etcd-data

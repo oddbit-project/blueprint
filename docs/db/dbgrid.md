@@ -303,6 +303,16 @@ func (grid *Grid) AddFilterFunc(dbField string, f GridFilterFunc) *Grid
 
 Adds a custom filter function for a specific field.
 
+#### WithMaxLimit
+
+```go
+func (grid *Grid) WithMaxLimit(n uint) *Grid
+```
+
+Sets the maximum number of rows a query returns. A `Limit` of 0 or above `n` is treated as `n`. A new grid uses
+`DefaultMaxLimit` (1000), also in `Repository.QueryGrid`. `WithMaxLimit(0)` removes the cap, so that a `Limit` of 0
+returns every row: use it only with trusted queries.
+
 #### ValidQuery
 
 ```go

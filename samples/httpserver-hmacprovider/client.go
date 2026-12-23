@@ -214,23 +214,8 @@ func runClientExamples() {
 		_ = resp.Body.Close()
 	}
 
-	// Example 7: Test sign endpoint (public)
-	fmt.Println("\n7. Testing sign endpoint (POST /api/public/sign)")
-	signData := map[string]string{
-		"data": "This is test data to be signed",
-	}
-	signBody, _ := json.Marshal(signData)
-	resp, err = http.Post("http://localhost:8080/api/public/sign", "application/json", bytes.NewReader(signBody))
-	if err != nil {
-		fmt.Printf("Error: %v\n", err)
-	} else {
-		body, _ := io.ReadAll(resp.Body)
-		fmt.Printf("Status: %d\nResponse: %s\n", resp.StatusCode, string(body))
-		_ = resp.Body.Close()
-	}
-
-	// Example 8: Demonstrate authentication failure with wrong secret
-	fmt.Println("\n8. Testing authentication failure (wrong secret)")
+	// Example 7: Demonstrate authentication failure with wrong secret
+	fmt.Println("\n7. Testing authentication failure (wrong secret)")
 	wrongClient, err := NewHMACClient("http://localhost:8080", KeyId, "wrong-secret")
 	if err != nil {
 		fmt.Printf("Failed to create client with wrong secret: %v\n", err)
@@ -245,8 +230,8 @@ func runClientExamples() {
 		_ = resp.Body.Close()
 	}
 
-	// Example 9: Demonstrate request without authentication headers
-	fmt.Println("\n9. Testing request without authentication headers")
+	// Example 8: Demonstrate request without authentication headers
+	fmt.Println("\n8. Testing request without authentication headers")
 	req, _ := http.NewRequest("GET", "http://localhost:8080/api/protected/profile", nil)
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {

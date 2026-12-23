@@ -6,11 +6,11 @@ services:
     image: ghcr.io/blackshieldpt/minio:0.20260717.120751
     container_name: minio-s3-demo
     ports:
-      - "9010:9000"   # S3 API
-      - "9011:9001"   # Web Console
+      - "127.0.0.1:9010:9000"   # S3 API
+      - "127.0.0.1:9011:9001"   # Web Console
     environment:
       MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
     command: server /data --console-address :9001
     volumes:
       - minio-data:/data
@@ -26,9 +26,8 @@ services:
     entrypoint: >
       /bin/sh -c "
       sleep 10;
-      /usr/bin/mc alias set local http://minio:9000 minioadmin minioadmin;
+      /usr/bin/mc alias set local http://minio:9000 minioadmin '${MINIO_ROOT_PASSWORD:-minioadmin}';
       /usr/bin/mc mb local/demo-bucket --ignore-existing;
-      /usr/bin/mc anonymous set public local/demo-bucket;
       echo 'MinIO setup complete. Demo bucket created.';
       tail -f /dev/null
       "
