@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Uploads and copies with invalid `Tags` fail with the new `ErrInvalidTags`, before anything is written. Before, uploads
+  stored the object without tags, and copies also dropped the tags of the source object.
+- `BucketKeyEnabled` is applied to uploads and copies. Before, only `PresignPutObjectHeaders` used it.
+- Copies apply `StorageClass`, `CacheControl`, `ContentDisposition`, `ContentEncoding` and `ContentLanguage`, which were
+  ignored. **All except `StorageClass` replace the metadata of the source object, as `ContentType` and `Metadata` already
+  did**: set every header and metadata value that the copy must have.
+
 ## [v0.13.0] - 2026-12-22
 
 Requires Blueprint core v0.15.0 or later.

@@ -5,10 +5,10 @@ package s3
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -101,14 +101,14 @@ func (b *Bucket) PresignPutObjectHeaders(ctx context.Context, objectName string,
 
 	var putOpts minio.PutObjectOptions
 	if err := b.applyMinIOPutOptions(&putOpts, opts); err != nil {
+		if errors.Is(err, ErrInvalidTags) {
+			err = fmt.Errorf("%w: %w", ErrInvalidPresignOptions, err)
+		}
 		return "", nil, err
 	}
 	headers, err := presignHeaders(putOpts)
 	if err != nil {
 		return "", nil, err
-	}
-	if opts.BucketKeyEnabled != nil {
-		headers.Set("X-Amz-Server-Side-Encryption-Bucket-Key-Enabled", strconv.FormatBool(*opts.BucketKeyEnabled))
 	}
 
 	presignedURL, err := b.minioClient.PresignHeader(ctx, http.MethodPut, b.bucketName, objectName, expiry, url.Values{}, headers)

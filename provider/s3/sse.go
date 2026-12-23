@@ -5,6 +5,8 @@ package s3
 
 import (
 	"encoding/base64"
+	"net/http"
+	"strconv"
 
 	"github.com/minio/minio-go/v7/pkg/encrypt"
 	"github.com/oddbit-project/blueprint/utils"
@@ -20,9 +22,38 @@ func sseCustomerKey(b64key string) (encrypt.ServerSide, error) {
 }
 
 // serverSideEncryption builds a minio encrypt.ServerSide from ObjectOptions.
-// Returns (nil, nil) when no encryption is requested. A customer-provided key
+// Returns (nil, nil) when no encryption or bucket key is requested. A customer-provided key
 // (SSE-C) takes precedence over ServerSideEncryption.
 func serverSideEncryption(opts ObjectOptions) (encrypt.ServerSide, error) {
+	sse, err := encryptionMethod(opts)
+	if err != nil || opts.BucketKeyEnabled == nil {
+		return sse, err
+	}
+	return headerEncryption{sse, "X-Amz-Server-Side-Encryption-Bucket-Key-Enabled", strconv.FormatBool(*opts.BucketKeyEnabled)}, nil
+}
+
+// headerEncryption adds a header that minio-go has no option for to an encryption.
+// sse is nil if the object uses the default encryption of the bucket.
+type headerEncryption struct {
+	sse         encrypt.ServerSide
+	name, value string
+}
+
+func (e headerEncryption) Type() encrypt.Type {
+	if e.sse == nil {
+		return ""
+	}
+	return e.sse.Type()
+}
+
+func (e headerEncryption) Marshal(h http.Header) {
+	if e.sse != nil {
+		e.sse.Marshal(h)
+	}
+	h.Set(e.name, e.value)
+}
+
+func encryptionMethod(opts ObjectOptions) (encrypt.ServerSide, error) {
 	if opts.SSECustomerKey != "" {
 		return sseCustomerKey(opts.SSECustomerKey)
 	}

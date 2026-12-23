@@ -4,9 +4,11 @@
 package s3
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/stretchr/testify/assert"
@@ -38,4 +40,11 @@ func TestPresignHeaders(t *testing.T) {
 		_, err := presignHeaders(opts)
 		assert.ErrorIs(t, err, ErrInvalidPresignOptions, name)
 	}
+}
+
+func TestPresignPutObjectHeadersInvalidTags(t *testing.T) {
+	bucket, _ := newRecordingBucket(t)
+	_, _, err := bucket.PresignPutObjectHeaders(context.Background(), "key", time.Minute, ObjectOptions{Tags: map[string]string{"k": "a&b"}})
+	assert.ErrorIs(t, err, ErrInvalidPresignOptions)
+	assert.ErrorIs(t, err, ErrInvalidTags)
 }

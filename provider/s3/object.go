@@ -5,9 +5,11 @@ package s3
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"github.com/minio/minio-go/v7"
+	"github.com/minio/minio-go/v7/pkg/tags"
 	"github.com/oddbit-project/blueprint/log"
 )
 
@@ -276,6 +278,14 @@ func (b *Bucket) CopyObjectVersion(ctx context.Context, srcObj CopySource, dstBu
 	}, nil
 }
 
+// validateTags returns ErrInvalidTags for tags that minio-go would drop without an error
+func validateTags(t map[string]string) error {
+	if _, err := tags.MapToObjectTags(t); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidTags, err)
+	}
+	return nil
+}
+
 // applyMinIOPutOptions applies ObjectOptions to MinIO PutObjectOptions
 func (b *Bucket) applyMinIOPutOptions(opts *minio.PutObjectOptions, objectOpts ObjectOptions) error {
 	if objectOpts.ContentType != "" {
@@ -300,6 +310,9 @@ func (b *Bucket) applyMinIOPutOptions(opts *minio.PutObjectOptions, objectOpts O
 		opts.UserMetadata = objectOpts.Metadata
 	}
 	if len(objectOpts.Tags) > 0 {
+		if err := validateTags(objectOpts.Tags); err != nil {
+			return err
+		}
 		opts.UserTags = objectOpts.Tags
 	}
 	if objectOpts.LockMode != "" {
@@ -335,6 +348,13 @@ func (b *Bucket) applyMinIOCopyOptions(dst *minio.CopyDestOptions, objectOpts Ob
 		dst.UserMetadata["Content-Type"] = objectOpts.ContentType
 		dst.ReplaceMetadata = true
 	}
+	dst.CacheControl = objectOpts.CacheControl
+	dst.ContentDisposition = objectOpts.ContentDisposition
+	dst.ContentEncoding = objectOpts.ContentEncoding
+	dst.ContentLanguage = objectOpts.ContentLanguage
+	if objectOpts.CacheControl != "" || objectOpts.ContentDisposition != "" || objectOpts.ContentEncoding != "" || objectOpts.ContentLanguage != "" {
+		dst.ReplaceMetadata = true
+	}
 	if len(objectOpts.Metadata) > 0 {
 		// Merge metadata
 		for k, v := range objectOpts.Metadata {
@@ -343,6 +363,9 @@ func (b *Bucket) applyMinIOCopyOptions(dst *minio.CopyDestOptions, objectOpts Ob
 		dst.ReplaceMetadata = true
 	}
 	if len(objectOpts.Tags) > 0 {
+		if err := validateTags(objectOpts.Tags); err != nil {
+			return err
+		}
 		dst.UserTags = objectOpts.Tags
 		dst.ReplaceTags = true
 	}
@@ -366,7 +389,9 @@ func (b *Bucket) applyMinIOCopyOptions(dst *minio.CopyDestOptions, objectOpts Ob
 		dst.Encryption = sse
 	}
 
-	// Note: MinIO CopyDestOptions doesn't have StorageClass field
-	// Storage class would need to be handled differently
+	// CopyDestOptions has no storage class
+	if objectOpts.StorageClass != "" {
+		dst.Encryption = headerEncryption{dst.Encryption, "X-Amz-Storage-Class", objectOpts.StorageClass}
+	}
 	return nil
 }
