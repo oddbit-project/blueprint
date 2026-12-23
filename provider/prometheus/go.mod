@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/gin-gonic/gin v1.11.0
 	github.com/oddbit-project/blueprint v0.20.0
-	github.com/oddbit-project/blueprint/provider/httpserver v0.14.0
+	github.com/oddbit-project/blueprint/provider/httpserver v0.15.0
 	github.com/prometheus/client_golang v1.23.2
 	github.com/stretchr/testify v1.12.1
 )
