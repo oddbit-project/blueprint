@@ -163,7 +163,11 @@ func asValuerTime(value any) (time.Time, bool) {
 // Exec runs query and always returns 0: ClickHouse does not report the
 // number of rows affected by a statement.
 func (q *Querier) Exec(ctx context.Context, query string, args ...any) (int64, error) {
-	if err := q.conn.Exec(ctx, query, namedArgs(args)...); err != nil {
+	args, err := safeArgs(namedArgs(args))
+	if err != nil {
+		return 0, err
+	}
+	if err := q.conn.Exec(ctx, query, args...); err != nil {
 		return 0, err
 	}
 	return 0, nil
@@ -179,7 +183,11 @@ func (q *Querier) Exec(ctx context.Context, query string, args ...any) (int64, e
 // only `ch` tags), or the mapping silently diverges; dbx.NewRepository
 // rejects such a type through CheckRecord.
 func (q *Querier) Get(ctx context.Context, dest any, query string, args ...any) error {
-	row := q.conn.QueryRow(ctx, query, namedArgs(args)...)
+	args, err := safeArgs(namedArgs(args))
+	if err != nil {
+		return err
+	}
+	row := q.conn.QueryRow(ctx, query, args...)
 	return row.ScanStruct(dest)
 }
 
@@ -198,16 +206,20 @@ func (q *Querier) Select(ctx context.Context, dest any, query string, args ...an
 	}
 	sv.Set(reflect.MakeSlice(sv.Type(), 0, 0))
 
+	args, err := safeArgs(namedArgs(args))
+	if err != nil {
+		return err
+	}
 	elemType := sv.Type().Elem()
 	if elemType.Kind() != reflect.Pointer {
 		// Element T (struct): delegate to conn.Select.
-		return q.conn.Select(ctx, dest, query, namedArgs(args)...)
+		return q.conn.Select(ctx, dest, query, args...)
 	}
 	if elemType.Elem().Kind() != reflect.Struct {
 		return fmt.Errorf("clickhouse: Select requires []T or []*T with T a struct, got %T", dest)
 	}
 
-	rows, err := q.conn.Query(ctx, query, namedArgs(args)...)
+	rows, err := q.conn.Query(ctx, query, args...)
 	if err != nil {
 		return err
 	}
@@ -227,8 +239,12 @@ func (q *Querier) Select(ctx context.Context, dest any, query string, args ...an
 // COUNT() scans only into a uint64; a value exceeding math.MaxInt64 is
 // reported as dbx.ErrCountOverflow.
 func (q *Querier) QueryInt64(ctx context.Context, query string, args ...any) (int64, error) {
+	args, err := safeArgs(namedArgs(args))
+	if err != nil {
+		return 0, err
+	}
 	var n uint64
-	row := q.conn.QueryRow(ctx, query, namedArgs(args)...)
+	row := q.conn.QueryRow(ctx, query, args...)
 	if err := row.Scan(&n); err != nil {
 		if err == sql.ErrNoRows {
 			return 0, dbx.ErrNotFound

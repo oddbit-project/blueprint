@@ -111,7 +111,7 @@ func (r *repository) FetchOne(qry *goqu.SelectDataset, target any) error {
 		return ErrInvalidParameters
 	}
 	qry.Limit(1)
-	sqlQry, args, err := qry.WithDialect(dialectName).ToSQL()
+	sqlQry, args, err := toSafeSQL(qry.WithDialect(dialectName))
 	if err != nil {
 		return err
 	}
@@ -127,7 +127,7 @@ func (r *repository) Fetch(qry *goqu.SelectDataset, target any) error {
 	if target == nil || qry == nil {
 		return ErrInvalidParameters
 	}
-	sqlQry, args, err := qry.WithDialect(dialectName).ToSQL()
+	sqlQry, args, err := toSafeSQL(qry.WithDialect(dialectName))
 	if err != nil {
 		return err
 	}
@@ -185,7 +185,7 @@ func (r *repository) Exec(qry *goqu.SelectDataset) error {
 	if qry == nil {
 		return ErrInvalidParameters
 	}
-	sqlQry, args, err := qry.WithDialect(dialectName).ToSQL()
+	sqlQry, args, err := toSafeSQL(qry.WithDialect(dialectName))
 	if err != nil {
 		return err
 	}
@@ -194,6 +194,10 @@ func (r *repository) Exec(qry *goqu.SelectDataset) error {
 
 // RawExec executes a raw sql query
 func (r *repository) RawExec(sql string, args ...any) error {
+	args, err := safeArgs(args)
+	if err != nil {
+		return err
+	}
 	return r.conn.Exec(r.ctx, sql, args...)
 }
 
@@ -225,7 +229,7 @@ func (r *repository) Exists(fieldName string, fieldValue any, skip ...any) (bool
 		}
 		qry = qry.Where(goqu.C(skipField).Neq(skip[1]))
 	}
-	qrySql, args, err := qry.ToSQL()
+	qrySql, args, err := toSafeSQL(qry)
 	if err != nil {
 		return false, err
 	}
@@ -243,7 +247,7 @@ func (r *repository) Delete(qry *goqu.DeleteDataset) error {
 	if qry == nil {
 		return ErrInvalidParameters
 	}
-	sqlQry, args, err := qry.WithDialect(dialectName).ToSQL()
+	sqlQry, args, err := toSafeSQL(qry.WithDialect(dialectName))
 	if err != nil {
 		return err
 	}
@@ -263,7 +267,7 @@ func (r *repository) DeleteWhere(fieldNameValue map[string]any) error {
 		}
 		qry = qry.Where(goqu.C(field).Eq(value))
 	}
-	sqlQry, args, err := qry.ToSQL()
+	sqlQry, args, err := toSafeSQL(qry)
 	if err != nil {
 		return err
 	}
@@ -277,7 +281,7 @@ func (r *repository) DeleteByKey(keyField string, value any) error {
 		return db.ErrInvalidIdentifier
 	}
 	qry := r.SqlDelete().Where(goqu.C(keyField).Eq(value))
-	sqlQry, args, err := qry.ToSQL()
+	sqlQry, args, err := toSafeSQL(qry)
 	if err != nil {
 		return err
 	}
@@ -286,6 +290,10 @@ func (r *repository) DeleteByKey(keyField string, value any) error {
 }
 
 func (r *repository) Select(sql string, target any, args ...any) error {
+	args, err := safeArgs(args)
+	if err != nil {
+		return err
+	}
 	return r.conn.Select(r.ctx, target, sql, args...)
 }
 
@@ -331,7 +339,8 @@ func (r *repository) Insert(rows any) error {
 	return batch.Send()
 }
 
-// InsertAsync inserts a single record async
+// InsertAsync inserts a single record async. The values are sent as SQL text: a struct value other than time.Time is
+// rejected with gohan.ErrUnsafeValue, unless its type implements fmt.Stringer, or driver.Valuer returning another type
 func (r *repository) InsertAsync(record any) error {
 	tableName, err := r.sqlDialect.Table(r.tableName)
 	if err != nil {
@@ -355,13 +364,16 @@ func (r *repository) InsertAsync(record any) error {
 	qry.WriteString(strings.Join(placeholders, ","))
 	qry.WriteString(")")
 
+	if values, err = safeArgs(values); err != nil {
+		return err
+	}
 	return r.conn.AsyncInsert(r.ctx, qry.String(), false, values...)
 }
 
 // Count returns the total number of rows in the database table
 func (r *repository) Count() (int64, error) {
 	qry := r.SqlSelect().Select(goqu.L("COUNT(*)"))
-	sqlQry, values, err := qry.ToSQL()
+	sqlQry, values, err := toSafeSQL(qry)
 	if err != nil {
 		return 0, err
 	}
@@ -381,7 +393,7 @@ func (r *repository) CountWhere(fieldValues map[string]any) (int64, error) {
 		}
 		qry = qry.Where(goqu.C(field).Eq(value))
 	}
-	sqlQry, values, err := qry.ToSQL()
+	sqlQry, values, err := toSafeSQL(qry)
 	if err != nil {
 		return 0, err
 	}
@@ -425,7 +437,7 @@ func (r *repository) QueryGrid(record any, args *db.GridQuery, dest any) error {
 	if err != nil {
 		return err
 	}
-	sql, values, err = qry.ToSQL()
+	sql, values, err = toSafeSQL(qry)
 	if err != nil {
 		return err
 	}
