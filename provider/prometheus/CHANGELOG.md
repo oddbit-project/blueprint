@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v0.13.1] - 2026-12-23
+
+Requires Blueprint core v0.20.0 and `provider/httpserver` v0.15.0.
+
+### Security
+
+- Requires `provider/httpserver` v0.15.0, which includes security fixes. It has breaking changes for applications that use
+  it directly: read [UPGRADING.md](../../UPGRADING.md) first.
+
 ## [v0.13.0] - 2026-12-22
 
 Requires Blueprint core v0.20.0 and `provider/httpserver` v0.14.0.
