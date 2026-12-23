@@ -631,6 +631,8 @@ for _, broker := range brokers {
 | `IsolationLevel: "uncommitted"` | `IsolationLevel: franz.IsolationReadUncommitted` |
 | `IsolationLevel: "committed"`   | `IsolationLevel: franz.IsolationReadCommitted`   |
 
+The default differs: `uncommitted` in kafka, `committed` in franz.
+
 ### Time Units
 
 | kafka                   | franz                              |
