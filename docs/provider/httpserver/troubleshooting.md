@@ -280,22 +280,29 @@ func adjustSessionTimeouts(config *session.Config) {
 1. **Check token generation and inclusion:**
 ```go
 func debugCSRFToken(c *gin.Context) {
-    // Generate token
-    token := security.GenerateCSRFToken(c)
-    log.Info("Generated CSRF token", "token", token)
-    
-    // Check stored token
-    storedToken := c.GetString("csrf-token")
-    log.Info("Stored CSRF token", "token", storedToken)
+    // Check stored token: CSRFProtection saves it in the session
+    storedToken := ""
+    if sess := session.Get(c); sess != nil {
+        storedToken, _ = sess.GetString("_csrf")
+    }
     
     // Check submitted token
     submittedToken := c.GetHeader("X-CSRF-Token")
     if submittedToken == "" {
         submittedToken = c.PostForm("_csrf")
     }
-    log.Info("Submitted CSRF token", "token", submittedToken)
+    
+    // Do not log the tokens
+    log.New("csrf-debug").Info("CSRF token", log.KV{
+        "stored":    storedToken != "",
+        "submitted": submittedToken != "",
+        "match":     storedToken == submittedToken,
+    })
 }
 ```
+
+A form must contain the token of the session, `session.Get(c).GetString("_csrf")`. The value returned by
+`security.GenerateCSRFToken` is new and is not stored, so it is rejected.
 
 2. **Verify middleware order:**
 ```go

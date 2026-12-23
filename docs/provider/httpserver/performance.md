@@ -304,12 +304,14 @@ func cacheMiddleware(cache *redis.Client) gin.HandlerFunc {
             return
         }
         
-        cacheKey := generateCacheKey(c.Request.URL.Path, c.Request.URL.RawQuery)
+        ctx := c.Request.Context()
+        cacheKey := "cache:" + c.Request.URL.Path + "?" + c.Request.URL.RawQuery
         
         // Try cache first
         if cached, err := cache.Get(ctx, cacheKey).Result(); err == nil {
+            contentType, body, _ := strings.Cut(cached, "\n")
             c.Header("X-Cache", "HIT")
-            c.Data(200, "application/json", []byte(cached))
+            c.Data(200, contentType, []byte(body))
             c.Abort() // without it, the remaining handlers also run and write a second response
             return
         }
@@ -321,7 +323,8 @@ func cacheMiddleware(cache *redis.Client) gin.HandlerFunc {
         
         // Cache successful responses, except those that start a session for this client
         if w.status == 200 && len(w.body) > 0 && w.Header().Get("Set-Cookie") == "" {
-            cache.Set(ctx, cacheKey, w.body, 5*time.Minute)
+            // The content type is stored in the first line
+            cache.Set(ctx, cacheKey, w.Header().Get("Content-Type")+"\n"+string(w.body), 5*time.Minute)
         }
     }
 }
@@ -348,7 +351,7 @@ func (w *responseWriter) WriteHeader(status int) {
 ### Horizontal Scaling
 
 ```go
-func createLoadBalancedServer(instanceID string) *httpserver.Server {
+func createLoadBalancedServer(instanceID int) *httpserver.Server {
     config := httpserver.NewServerConfig()
     
     // Each instance gets a unique port for development

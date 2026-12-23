@@ -6,6 +6,7 @@ Integration tests for Python HMAC client with Go server.
 """
 
 import json
+import shutil
 import subprocess
 import time
 import threading
@@ -22,28 +23,39 @@ class TestIntegration:
     SECRET_KEY = "python-client-demo-secret"
     
     @pytest.fixture(scope="class", autouse=True)
-    def go_server(self):
+    def go_server(self, tmp_path_factory):
         """Start Go server for integration tests."""
-        # Start the Go server
+        if shutil.which("go") is None:
+            pytest.skip("Go is not installed")
+        
+        # Build first: a slow build does not count as startup time, and the server itself can be stopped,
+        # which "go run" does not do
+        binary = tmp_path_factory.mktemp("server") / "server"
+        subprocess.run(["go", "build", "-o", str(binary), "."], cwd="server/", check=True)
+        
+        # Discard the output: the server blocks if it is sent to a pipe that nobody reads
         server_process = subprocess.Popen(
-            ["go", "run", "main.go"],
+            [str(binary)],
             cwd="server/",
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
         )
         
         # Wait for server to start
-        time.sleep(6)
-        
-        # Check if server is running
-        try:
-            response = requests.get(f"{self.SERVER_URL}/api/public/health", timeout=5)
-            if response.status_code != 200:
-                raise Exception("Server not responding")
-        except Exception as e:
-            server_process.terminate()
-            server_process.wait()
-            pytest.skip(f"Could not start Go server: {e}")
+        deadline = time.monotonic() + 30
+        while True:
+            if server_process.poll() is not None:
+                pytest.fail("Go server stopped, port 8080 may be in use")
+            try:
+                if requests.get(f"{self.SERVER_URL}/api/public/health", timeout=5).status_code == 200:
+                    break
+            except requests.RequestException:
+                pass
+            if time.monotonic() > deadline:
+                server_process.terminate()
+                server_process.wait()
+                pytest.fail("Go server did not answer in 30 seconds")
+            time.sleep(0.2)
         
         yield server_process
         
