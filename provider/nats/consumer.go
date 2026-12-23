@@ -398,6 +398,8 @@ func (c *Consumer) Subscribe(ctx context.Context, handler ConsumerFunc) error {
 							"subject": msg.Subject,
 						})
 					}
+					// no reply: the requester must not take the failure for a success
+					continue
 				}
 
 				// If there's a reply subject, send an empty acknowledgment (optional)

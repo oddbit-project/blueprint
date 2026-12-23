@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Breaking changes
+
+- `Consumer.Subscribe` no longer sends the empty reply when the handler returns an error, so a requester times out
+  instead of taking the failure for a success. To report a failure at once, publish a reply in the handler (#176).
+
 ## [v0.12.0] - 2026-12-22
 
 Requires Blueprint core v0.19.0.
