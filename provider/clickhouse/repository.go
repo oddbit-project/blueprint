@@ -367,7 +367,8 @@ func (r *repository) InsertAsync(record any) error {
 	if values, err = safeArgs(values); err != nil {
 		return err
 	}
-	return r.conn.AsyncInsert(r.ctx, qry.String(), false, values...)
+	// deprecated, but the replacement, clickhouse.WithSettings, would discard the settings already in r.ctx
+	return r.conn.AsyncInsert(r.ctx, qry.String(), false, values...) //nolint:staticcheck
 }
 
 // Count returns the total number of rows in the database table

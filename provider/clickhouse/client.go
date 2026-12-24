@@ -164,7 +164,7 @@ func NewClient(config *ClientConfig) (*Client, error) {
 
 	opts := &clickhouse.Options{
 		Addr:  config.Hosts,
-		Debug: config.Debug,
+		Debug: config.Debug, //nolint:staticcheck // deprecated, but the replacement needs a slog.Logger
 		Auth: clickhouse.Auth{
 			Database: config.Database,
 			Username: config.Username,

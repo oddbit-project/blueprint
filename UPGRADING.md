@@ -3,6 +3,51 @@
 What to change in an application when it moves to a new version. For the full list of changes, see the changelog of each
 module.
 
+## Unreleased
+
+### provider/clickhouse
+
+**Reading `NULL` into a plain field returns an error.** Before, the field stayed empty. The error appears only when a row contains
+`NULL`, so tests may not find it: check every struct that reads a `Nullable` column, and every query that can return `NULL`,
+such as one with `join_use_nulls`.
+
+```go
+// before
+type User struct {
+    Email string `ch:"email"` // Nullable(String)
+}
+
+// after
+type User struct {
+    Email *string `ch:"email"` // or sql.Null[string]
+}
+```
+
+To keep the empty value, change the query instead: `SELECT ifNull(email, '') AS email`.
+
+**Placeholders inside quotes and comments are not replaced.** This applies to hand-written SQL in `RawExec`, `Select` and the
+`Querier`. No error is returned, and the arguments after it move to the wrong placeholders. Take the placeholder out of
+the quotes: write `toIntervalDay(?)` instead of `INTERVAL '?' DAY`.
+
+**A context deadline no longer sets `max_execution_time`.** clickhouse-go used to set it to the deadline plus 5 seconds. The client
+still sends a cancel request when the context ends, but the server has no limit of its own. If you need one, set
+`max_execution_time` in the `settings` of the client.
+
+**Calls made directly on `Client.Conn` write some values in another way.** The repository and the `Querier` write them as before.
+
+| Type | Before | Now |
+|---|---|---|
+| `float64`, `float32` | `0.29` | a cast to `Float64` or `Float32`: a `Decimal(38, 2)` column then stores `0.28`. Use `decimal.Decimal` |
+| `[]byte` | an array of numbers | a string |
+| `time.Duration` | `1h30m0s` | `01:30:00` |
+| `*big.Int` | a string | a wide integer, such as `toInt128('1')` |
+
+**Values for `{name:Type}` parameters are sent in another way.** Do not escape strings yourself: clickhouse-go now does it.
+`clickhouse.DateNamed` sends the instant, and not the date and time in the zone of the value. Other types than strings are now
+accepted, but pass `[]byte` and `time.Duration` as strings in the format that the server expects.
+
+**Mocks need new methods**: `QueryFormat` and `InsertFormat` in `driver.Conn`, and `HasData` in `driver.Rows`.
+
 ## 2026-12-23: security release
 
 | Module | Check your code if |

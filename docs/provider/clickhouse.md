@@ -121,6 +121,12 @@ The client provides a Repository interface that implements the following operati
 InsertAsync, RawExec, Select and the `Querier` write their arguments into the SQL text. Values that cannot be escaped are
 rejected with `gohan.ErrUnsafeValue`: structs other than `time.Time`, and types that are not strings and implement `error`
 or `fmt.Formatter`. A type that implements `fmt.Stringer`, or `driver.Valuer` returning an accepted value, can be used.
+For `Decimal` columns, use `decimal.Decimal` instead of a float: in a map, or in a method called directly on `client.Conn`,
+the float `0.29` is stored as `0.28`.
+
+For `Nullable` columns, use pointer fields or `sql.Null[T]`: reading `NULL` into a plain field, such as a `string`, returns an
+error.
+
 Methods called directly on `client.Conn` do not have this check: do not pass them maps with untrusted keys, times with
 an untrusted zone name, or structs.
 
