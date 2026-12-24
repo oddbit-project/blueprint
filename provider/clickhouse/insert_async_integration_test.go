@@ -5,6 +5,8 @@ package clickhouse
 
 import (
 	"database/sql"
+	"math"
+	"math/big"
 	"time"
 
 	"github.com/ClickHouse/clickhouse-go/v2"
@@ -75,6 +77,101 @@ func (s *ClickhouseRepositoryTestSuite) TestInsertAsyncTypes() {
 		Amount: "0.29",
 		Nested: []map[string]map[string]string{{"a'b": {`c'\d`: "e"}}},
 	}}, other)
+}
+
+type asyncFormatsRecord struct {
+	Amount   float64            `ch:"amount"`
+	Small    float32            `ch:"small"`
+	Optional *float64           `ch:"optional"`
+	Amounts  []float64          `ch:"amounts"`
+	Prices   map[string]float64 `ch:"prices"`
+	Rates    []float64          `ch:"rates"`
+	Data     []byte             `ch:"data"`
+	Elapsed  time.Duration      `ch:"elapsed"`
+	Big      *big.Int           `ch:"big"`
+	BigText  *big.Int           `ch:"big_text"`
+}
+
+// TestIssue194InsertAsyncFormats checks that values which newer versions of clickhouse-go write in another way are stored
+// as before: a float cast to Float64 loses a cent in a Decimal column
+func (s *ClickhouseRepositoryTestSuite) TestIssue194InsertAsyncFormats() {
+	const table = "test_insert_async_formats"
+	s.createTable(table, `CREATE TABLE %s (amount Decimal(38, 2), small Decimal(10, 2), optional Nullable(Decimal(38, 2)),
+		amounts Array(Decimal(38, 2)), prices Map(String, Float64), rates Array(Float64), data Array(UInt8),
+		elapsed String, big UInt256, big_text String) ENGINE = MergeTree() ORDER BY tuple()`)
+	defer s.dropTable(table)
+
+	amount := 0.29
+	number, ok := new(big.Int).SetString("170141183460469231731687303715884105728", 10)
+	s.Require().True(ok)
+	repo := NewRepository(s.ctx, s.client.Conn, table)
+	s.Require().NoError(repo.InsertAsync(&asyncFormatsRecord{
+		Amount:   amount,
+		Small:    0.29,
+		Optional: &amount,
+		Amounts:  []float64{0.29, 1.13, 1},
+		Prices:   map[string]float64{"a": 0.29},
+		Rates:    []float64{0.1, 1, 1e300, math.Inf(1), math.Inf(-1), math.NaN()},
+		Data:     []byte("hi"),
+		Elapsed:  90 * time.Minute,
+		Big:      number,
+		BigText:  number,
+	}))
+	s.Require().NoError(s.client.Conn.Exec(s.ctx, "SYSTEM FLUSH ASYNC INSERT QUEUE"))
+
+	var rows []struct {
+		Row string `ch:"row"`
+	}
+	s.Require().NoError(s.client.Conn.Select(s.ctx, &rows, `SELECT toString(tuple(*)) AS row FROM `+table))
+	s.Require().Len(rows, 1)
+	s.Equal(`(0.29,0.29,0.29,[0.29,1.13,1],{'a':0.29},[0.1,1,1e300,inf,-inf,nan],[104,105],'1h30m0s',`+
+		`170141183460469231731687303715884105728,'170141183460469231731687303715884105728')`, rows[0].Row)
+
+	// the other methods that write arguments into the SQL text
+	querier := s.client.Querier()
+	inserts := map[string]func() error{
+		"RawExec": func() error { return repo.RawExec("INSERT INTO "+table+" (amount) VALUES (?)", amount) },
+		"Querier": func() error {
+			_, err := querier.Exec(s.ctx, "INSERT INTO "+table+" (amount) VALUES (@p1)", sql.Named("p1", amount))
+			return err
+		},
+	}
+	for path, insert := range inserts {
+		s.Require().NoError(repo.RawExec("TRUNCATE TABLE "+table), path)
+		s.Require().NoError(insert(), path)
+		var count uint64
+		s.Require().NoError(s.client.Conn.QueryRow(s.ctx,
+			"SELECT count() FROM "+table+" WHERE amount = toDecimal128('0.29', 2)").Scan(&count), path)
+		s.Equal(uint64(1), count, path)
+	}
+}
+
+// TestIssue194NullableColumns checks that NULL is written from nil pointers, and is not read as an empty value
+func (s *ClickhouseRepositoryTestSuite) TestIssue194NullableColumns() {
+	type record struct {
+		ID   *uuid.UUID `ch:"id"`
+		Note *string    `ch:"note"`
+	}
+	const table = "test_nullable_columns"
+	s.createTable(table, "CREATE TABLE %s (id Nullable(UUID), note Nullable(String)) ENGINE = MergeTree() ORDER BY tuple()")
+	defer s.dropTable(table)
+
+	repo := NewRepository(s.ctx, s.client.Conn, table)
+	s.Require().NoError(repo.InsertAsync(&record{}))
+	s.Require().NoError(s.client.Conn.Exec(s.ctx, "SYSTEM FLUSH ASYNC INSERT QUEUE"))
+
+	var rows []record
+	s.Require().NoError(repo.Fetch(repo.SqlSelect(), &rows))
+	s.Equal([]record{{}}, rows)
+
+	var plain []struct {
+		Note string `ch:"note"`
+	}
+	s.ErrorContains(repo.Select("SELECT note FROM "+table, &plain), "converting NULL")
+
+	s.Require().NoError(repo.Select("SELECT ifNull(note, '') AS note FROM "+table+
+		" WHERE now() - toIntervalDay(?) < now()", &plain, 1))
+	s.Len(plain, 1)
 }
 
 // TestInsertAsyncMapKeys checks that map keys are stored as they are, and never run as SQL

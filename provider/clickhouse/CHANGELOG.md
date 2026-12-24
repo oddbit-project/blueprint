@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [v0.16.0] - 2026-12-24
+
+Works with the same core version as v0.15.0. Read [UPGRADING.md](../../UPGRADING.md) first.
+
+### Changed
+
+- Upgrades clickhouse-go from v2.40.3 to v2.53.0. Floats, `[]byte`, `time.Duration` and `*big.Int` are still written into the
+  SQL text as before in `InsertAsync`, `RawExec`, `Select`, the `Querier`, and datasets built with `Prepared(true)`, so
+  that a float `0.29` is still stored as `0.29` in a `Decimal` column (#194).
+
+### Fixed
+
+- A nil pointer to a type that implements `driver.Valuer`, such as `*decimal.Decimal` or `*uuid.UUID`, is sent as `NULL` by
+  the same methods. Before, it caused a panic. A nil `*big.Int` is sent as `NULL` too, and not as the text `<nil>`.
+
+### Breaking changes
+
+- Reading `NULL` into a field that cannot hold it, such as a `string` or an `int64`, returns an error. Before, the field kept
+  its value, which is empty in a new struct. Use a pointer or `sql.Null[T]` for `Nullable` columns.
+- Placeholders inside quotes and comments of hand-written SQL are not replaced, and no error is returned.
+- A context deadline no longer sets `max_execution_time` on the server.
+- Calls made directly on `Client.Conn` use the new format of clickhouse-go for floats, `[]byte`, `time.Duration` and
+  `*big.Int`.
+- Values for `{name:Type}` parameters are sent in another way: strings are escaped, and `DateNamed` sends the instant.
+- `driver.Conn` and `driver.Rows` of clickhouse-go have new methods, which your own implementations, such as mocks, need.
+- clickhouse-go no longer reads the old `Object('json')` columns, and returns an error for some `JSON` and `Dynamic` columns
+  that it read wrongly before. See its changelog.
+
 ## [v0.15.0] - 2026-12-23
 
 A security release. Works with the same core version as v0.14.0. Read [UPGRADING.md](../../UPGRADING.md) first.
