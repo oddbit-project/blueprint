@@ -3,9 +3,9 @@
 What to change in an application when it moves to a new version. For the full list of changes, see the changelog of each
 module.
 
-## Unreleased
+## 2026-12-24
 
-### provider/clickhouse
+### provider/clickhouse v0.16.0
 
 **Reading `NULL` into a plain field returns an error.** Before, the field stayed empty. The error appears only when a row contains
 `NULL`, so tests may not find it: check every struct that reads a `Nullable` column, and every query that can return `NULL`,

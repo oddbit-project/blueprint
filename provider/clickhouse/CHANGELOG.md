@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-Read [UPGRADING.md](../../UPGRADING.md) first.
+## [v0.16.0] - 2026-12-24
+
+Works with the same core version as v0.15.0. Read [UPGRADING.md](../../UPGRADING.md) first.
 
 ### Changed
 
